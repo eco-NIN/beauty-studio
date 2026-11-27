@@ -30,7 +30,7 @@ async function enter() {
   <view class="ui-page ui-stack">
     <PageTop back />
     <HomeBrand :module="{ id: 'login', type: 'brand', visible: true }" />
-    <view v-if="demoEnabled" class="ui-surface login-options">
+    <view v-if="demoEnabled" class="login-options">
       <text class="ui-section-title">选择身份</text>
       <view class="login-options__roles">
         <button

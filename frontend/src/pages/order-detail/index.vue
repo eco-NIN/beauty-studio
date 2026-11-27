@@ -26,7 +26,7 @@ onLoad(query => {
     <PageTop back />
     <PageIntro title="订单详情" />
     <LoadState :loading="loading" :error="error" :empty="!data" empty-title="找不到该订单" @retry="refresh">
-      <view v-if="data" class="ui-surface ui-stack">
+      <view v-if="data" class="order-fields">
         <view class="ui-row"><text class="ui-section-title order-name">{{ data.service.name }}</text><text class="ui-chip">{{ data.status }}</text></view>
         <view class="ui-row"><text class="ui-caption">订单号</text><text>{{ data.number }}</text></view>
         <view class="ui-row"><text class="ui-caption">到店时间</text><text>{{ formatBookingDate(data.date) }} {{ data.time }}</text></view>
@@ -40,5 +40,7 @@ onLoad(query => {
 </template>
 
 <style scoped>
+.order-fields .ui-row { min-height: 44px; padding: var(--space-1) 0; }
+.order-fields .ui-row + .ui-row { border-top: 1px solid var(--color-border); }
 .order-name { margin: 0; }
 </style>

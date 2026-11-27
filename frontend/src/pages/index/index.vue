@@ -37,7 +37,7 @@ onShow(refresh)
     <PageTop />
     <!-- Static component branches keep the module registry compatible with WeChat builds. -->
     <view v-for="module in modules" :key="module.id" class="home-foreground">
-      <HomeBrand v-if="module.type === 'brand'" :module="module" frameless />
+      <HomeBrand v-if="module.type === 'brand'" :module="module" />
       <LoadState
         v-else-if="module.type === 'activity'"
         :loading="loading && !data.activities.length"

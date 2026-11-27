@@ -4,7 +4,6 @@ export const brand = {
   name: '素颜堂',
   tagline: '轻奢护肤 · 专业焕颜',
   english: 'BEAUTY FOR A BETTER YOU',
-  brandPanel: artwork + 'brand-panel.jpg',
   storeName: '素颜堂',
   location: null as { latitude: number; longitude: number; address: string } | null,
 }

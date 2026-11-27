@@ -8,7 +8,7 @@ const emit = defineEmits<{ (event: 'detail'): void; (event: 'reserve'): void }>(
 </script>
 
 <template>
-  <view class="ui-surface order-card">
+  <view class="order-card">
     <view class="ui-row order-card__type">
       <text class="ui-caption">交易订单</text>
       <text class="ui-chip">{{ order.status }}</text>
@@ -29,6 +29,7 @@ const emit = defineEmits<{ (event: 'detail'): void; (event: 'reserve'): void }>(
 </template>
 
 <style scoped>
+.order-card { padding: var(--space-4) 0; }
 .order-card__summary { display: flex; align-items: flex-start; gap: var(--space-2); }
 .order-card__cover { width: 55px; height: 55px; border-radius: 50%; flex-shrink: 0; }
 .order-card__info { flex: 1; min-width: 0; }

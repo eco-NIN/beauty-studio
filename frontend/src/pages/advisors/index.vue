@@ -28,8 +28,8 @@ onLoad(refresh)
         :class="{ 'ui-choice--selected': selected === filter }" @tap="selected = filter">{{ filter }}</button>
     </view>
     <LoadState :loading="loading" :error="error" :empty="!visible.length" empty-title="暂无该分类的技师" @retry="refresh">
-      <view class="ui-stack">
-        <view v-for="item in visible" :key="item.id" class="ui-surface advisor-card">
+      <view>
+        <view v-for="item in visible" :key="item.id" class="ui-list-entry advisor-card">
           <image class="advisor-card__portrait" :src="item.portrait" mode="aspectFill" lazy-load />
           <view class="advisor-card__copy">
             <view class="advisor-card__heading"><text class="ui-section-title">{{ item.name }}</text></view>
@@ -45,7 +45,7 @@ onLoad(refresh)
 
 <style scoped>
 .advisor-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.advisor-card { display: flex; align-items: center; gap: var(--space-3); background: linear-gradient(130deg, var(--color-surface), #f8ebe7); }
+.advisor-card { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) 0; }
 .advisor-card__portrait { width: 58px; height: 58px; flex-shrink: 0; border-radius: 50%; background: var(--color-blush); }
 .advisor-card__copy { flex: 1; min-width: 0; }
 .advisor-card__heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: var(--space-1); }

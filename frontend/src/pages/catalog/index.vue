@@ -21,8 +21,10 @@ onShow(refresh)
     <PageTop back />
     <PageIntro title="护理项目" subtitle="挑选适合你的护理" />
     <LoadState :loading="loading" :error="error" :empty="!data.length" empty-title="暂无可预约项目" @retry="refresh">
-      <view class="ui-stack">
-        <ServiceCard v-for="item in data" :key="item.id" :service="item" @select="detail" @reserve="reserve" />
+      <view>
+        <view v-for="item in data" :key="item.id" class="ui-list-entry">
+          <ServiceCard :service="item" @select="detail" @reserve="reserve" />
+        </view>
       </view>
     </LoadState>
   </view>

@@ -10,7 +10,6 @@ page {
   --color-selection: #f6e9da;
   --gold-gradient: linear-gradient(113deg, #f8e6ca 0%, #e4c290 56%, #c69c6d 100%);
   --page-intro-blush: radial-gradient(ellipse 54% 60% at 39% 50%, #efd3da9c 0%, #efd3da45 42%, transparent 82%);
-  --glass-shadow: 0 5px 15px #a4675720, inset 0 1px 0 #fffaf5;
   --color-text: #39251f;
   --color-muted: #695954;
   --color-border: #eadbd2;
@@ -62,6 +61,7 @@ page {
 }
 
 .ui-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.ui-list-entry + .ui-list-entry { border-top: 1px solid var(--color-border); }
 .ui-section { margin-top: var(--space-6); }
 .ui-heading, .ui-section-title {
   display: block;
@@ -73,14 +73,6 @@ page {
 .ui-section-title { font-size: var(--text-title); margin-bottom: var(--space-3); }
 .ui-caption { display: block; color: var(--color-muted); font-size: var(--text-caption); }
 .ui-money { color: var(--color-brand); font-variant-numeric: tabular-nums; font-weight: 650; }
-.ui-surface {
-  box-sizing: border-box;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-surface);
-  background: var(--color-surface);
-}
-
 .ui-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ui-chip {
   display: inline-block;

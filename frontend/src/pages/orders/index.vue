@@ -73,18 +73,18 @@ onShow(() => {
       <button v-for="item in orderFilters" :key="item" class="order-filter"
         :class="{ 'order-filter--active': filter === item }" @tap="filter = item">{{ item }}</button>
     </view>
-    <view v-if="!signedIn" class="ui-surface ui-stack">
+    <view v-if="!signedIn" class="ui-stack">
       <text class="ui-section-title">登录后查看订单</text>
       <UiButton variant="secondary" :disabled="!demoEnabled" @press="login">{{ demoEnabled ? '登录账号' : '登录暂未开放' }}</UiButton>
     </view>
     <LoadState v-else :loading="loading" :error="error" :empty="!visible.length" empty-title="暂无此类订单" @retry="refresh">
-      <view class="ui-stack">
-        <template v-for="record in visible" :key="record.kind + ':' + record.item.id">
+      <view>
+        <view v-for="record in visible" :key="record.kind + ':' + record.item.id" class="ui-list-entry">
           <BookingCard v-if="record.kind === 'booking'" :booking="record.item"
             :highlighted="record.item.id === highlightedId && record.item.status === '待服务'" :locked="!!busy"
             :busy="record.item.id === busy" @edit="edit(record.item)" @map="navigate" @cancel="cancel(record.item)" />
           <OrderCard v-else :order="record.item" @detail="details(record.item.id)" @reserve="reserve(record.item.service.id)" />
-        </template>
+        </view>
       </view>
     </LoadState>
   </view>

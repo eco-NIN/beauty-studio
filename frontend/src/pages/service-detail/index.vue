@@ -29,18 +29,18 @@ onLoad(query => {
           <image :src="data.heroCover || data.cover" class="detail-hero__image" mode="aspectFill" />
           <view class="detail-hero__shade" aria-hidden="true" />
         </view>
-        <view class="ui-surface detail-summary">
+        <view class="detail-summary">
           <text class="ui-heading detail-title">{{ data.name }}</text>
           <text class="ui-money detail-price">{{ formatPrice(data.priceCents) }} 元</text>
           <view class="detail-meta">
             <text class="ui-chip">{{ data.durationMinutes }} 分钟</text>
           </view>
         </view>
-        <view class="ui-surface">
+        <view class="detail-section">
           <text class="ui-section-title">项目介绍</text>
           <text class="ui-caption">{{ data.summary }}</text>
         </view>
-        <view class="ui-surface">
+        <view class="detail-section">
           <text class="ui-section-title">服务流程</text>
           <view class="process">
             <view v-for="(step, index) in data.steps" :key="step" class="process__step">
@@ -68,16 +68,16 @@ onLoad(query => {
 .detail-hero__image { width: 100%; height: 100%; }
 .detail-hero__shade {
   position: absolute; top: 0; bottom: 0; left: 0; right: 0;
-  background: linear-gradient(180deg, #42281a29, transparent 28%, transparent 72%, var(--color-background));
+  background: linear-gradient(180deg, #42281a29, transparent 28%, transparent 55%, var(--color-background));
 }
-.detail-summary { position: relative; margin-top: -34px; background: var(--color-glass); box-shadow: var(--glass-shadow); }
+.detail-summary { position: relative; margin-top: -12px; }
+.detail-section { border-top: 1px solid var(--color-border); padding: var(--space-4) 0 0; }
 .detail-title { font-size: var(--text-page-title); font-weight: 700; }
 .detail-price { display: block; font-family: var(--font-brand); font-size: 28px; margin: var(--space-1) 0; }
 .detail-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .process { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .process__step {
-  min-width: 0; border: 1px solid var(--color-border); border-radius: 12px; padding: 6px 3px 10px;
-  background: linear-gradient(145deg, #fffdf9, #f9e9e3); text-align: center; font-size: 12px;
+  min-width: 0; padding: var(--space-1) 3px var(--space-2); text-align: center; font-size: 12px;
 }
 .process__index {
   display: block; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 50%;

@@ -152,7 +152,7 @@ watch(() => props.activation, () => {
     </view>
     <LoadState :loading="loading" :error="error" :empty="!data.services.length" empty-title="暂无可预约项目" @retry="refresh">
       <view class="ui-stack booking-form__contents">
-        <view class="ui-surface booking-panel booking-calendar">
+        <view class="booking-panel booking-calendar">
           <view class="ui-row section-head">
             <text class="ui-section-title">选择日期</text>
             <button class="ui-link week-link" :disabled="submitting" @tap="week = week === 0 ? 1 : 0">{{ week === 0 ? '下一周 ›' : '‹ 上一周' }}</button>
@@ -166,7 +166,7 @@ watch(() => props.activation, () => {
             </button>
           </view>
         </view>
-        <view class="ui-surface booking-panel">
+        <view class="booking-panel">
           <view class="ui-row section-head"><text class="ui-section-title">选择时段</text><text class="ui-caption">每段 2 小时 · 限 5 人</text></view>
           <LoadState :loading="slotsLoading" :error="slotsError" :empty="!slots.length" empty-title="当天暂无可约时段" @retry="refreshSlots">
             <view class="slot-grid">
@@ -178,7 +178,7 @@ watch(() => props.activation, () => {
             </view>
           </LoadState>
         </view>
-        <view class="ui-surface booking-panel">
+        <view class="booking-panel">
           <view class="ui-row section-head"><text class="ui-section-title">选择项目</text><text v-if="project" class="ui-caption">可更换</text></view>
           <view class="ui-stack">
             <button v-for="item in data.services" :key="item.id" class="ui-choice project-choice" :disabled="submitting"
@@ -190,7 +190,7 @@ watch(() => props.activation, () => {
             </button>
           </view>
         </view>
-        <view class="ui-surface booking-panel">
+        <view class="booking-panel">
           <view class="ui-row section-head">
             <text class="ui-section-title">选择技师</text>
             <button class="ui-link" :disabled="submitting" @tap="advisors">美容顾问 ›</button>
@@ -211,7 +211,7 @@ watch(() => props.activation, () => {
           </scroll-view>
           <text v-else class="ui-caption">暂无匹配的技师，可以更换项目或时间。</text>
         </view>
-        <view class="ui-surface booking-panel">
+        <view class="booking-panel">
           <view class="ui-row section-head"><text class="ui-section-title">备注</text><text class="ui-caption">{{ note.length }}/200</text></view>
           <textarea v-model="note" class="note" :maxlength="200" placeholder="填写希望门店提前了解的事项（选填）"
             :disabled="submitting" :cursor-spacing="16" @focus="noteFocused = true" @blur="noteFocused = false" />
@@ -236,9 +236,9 @@ watch(() => props.activation, () => {
 .booking-form { position: relative; }
 .booking-form__background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: .7; }
 .booking-form__contents { position: relative; }
-.booking-panel { background: var(--color-glass); box-shadow: var(--glass-shadow); }
-.booking-calendar { padding: 8px 9px 12px; }
-.booking-calendar .section-head { padding-left: 6px; margin-bottom: 4px; }
+.booking-panel { padding: var(--space-2) 0; }
+.booking-panel + .booking-panel { border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
+.booking-calendar .section-head { margin-bottom: var(--space-1); }
 .week-link { flex-shrink: 0; }
 .date-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .date-choice { padding: 6px 0; min-height: 62px; font-size: 12px; }
@@ -261,7 +261,7 @@ watch(() => props.activation, () => {
 .therapist-choice { display: flex; flex: 0 0 97px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 102px; }
 .therapist-choice__portrait, .therapist-symbol { width: 38px; height: 38px; border-radius: 50%; }
 .therapist-symbol { background: var(--color-selection); color: var(--color-brand); text-align: center; line-height: 38px; font-size: 22px; }
-.note { width: 100%; box-sizing: border-box; min-height: 68px; height: 68px; padding: var(--space-2); border-radius: 8px; background: var(--color-background); font-size: 14px; }
+.note { width: 100%; box-sizing: border-box; min-height: 68px; height: 68px; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font-size: 14px; }
 .total { display: block; font-size: 17px; }
 .schedule-submit { width: 52%; }
 </style>

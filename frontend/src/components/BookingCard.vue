@@ -10,7 +10,7 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
 </script>
 
 <template>
-  <view class="ui-surface booking-card" :class="{ 'booking-card--new': highlighted }">
+  <view class="booking-card" :class="{ 'booking-card--new': highlighted }">
     <view class="ui-row">
       <text class="ui-caption">到店预约</text>
       <text class="ui-chip">{{ booking.status }}</text>
@@ -34,7 +34,9 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
 </template>
 
 <style scoped>
-.booking-card--new { border-color: var(--color-gold-line); }
+.booking-card { padding: var(--space-4) 0; }
+.booking-card--new .booking-card__time { color: var(--color-brand); }
+.booking-card--new .ui-chip { background: var(--gold-gradient); color: var(--color-text); }
 .booking-card__time { flex: 1; font-weight: 650; }
 .booking-card__body { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
 .booking-card__image { width: 54px; height: 54px; border-radius: 8px; flex-shrink: 0; }
