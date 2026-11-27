@@ -24,6 +24,7 @@ const projectId = ref(props.options?.projectId ?? '')
 const therapistId = ref(props.options?.therapistId ?? '')
 const slotId = ref('')
 const note = ref('')
+const noteExpanded = ref(false)
 const noteFocused = ref(false)
 const submitting = ref(false)
 const submissionError = ref('')
@@ -120,6 +121,7 @@ async function submit() {
       therapistId.value = ''
       slotId.value = ''
       note.value = ''
+      noteExpanded.value = false
       requestId = newRequestId()
     }
     emit('completed')
@@ -167,11 +169,11 @@ watch(() => props.activation, () => {
           </view>
         </view>
         <view class="booking-panel">
-          <view class="ui-row section-head"><text class="ui-section-title">选择时段</text><text class="ui-caption">每段 2 小时 · 限 5 人</text></view>
+          <view class="ui-row section-head"><text class="ui-section-title">选择时段</text></view>
           <LoadState :loading="slotsLoading" :error="slotsError" :empty="!slots.length" empty-title="当天暂无可约时段" @retry="refreshSlots">
             <view class="slot-grid">
               <button v-for="slot in slots" :key="slot.id" class="ui-choice slot-choice" :disabled="submitting || !usable(slot)"
-                :class="{ 'ui-choice--selected': slot.id === slotId }" @tap="chooseSlot(slot.id)">
+                :class="{ 'ui-choice--selected': slot.id === slotId }" :aria-pressed="slot.id === slotId" @tap="chooseSlot(slot.id)">
                 <text>{{ slot.label }}</text>
                 <text class="choice-caption">{{ !slot.remaining ? '已满' : !usable(slot) ? '不可约' : '余 ' + slot.remaining + ' 位' }}</text>
               </button>
@@ -180,9 +182,9 @@ watch(() => props.activation, () => {
         </view>
         <view class="booking-panel">
           <view class="ui-row section-head"><text class="ui-section-title">选择项目</text><text v-if="project" class="ui-caption">可更换</text></view>
-          <view class="ui-stack">
+          <view class="project-list">
             <button v-for="item in data.services" :key="item.id" class="ui-choice project-choice" :disabled="submitting"
-              :class="{ 'ui-choice--selected': item.id === projectId }" @tap="changeProject(item.id)">
+              :class="{ 'ui-choice--selected': item.id === projectId }" :aria-pressed="item.id === projectId" @tap="changeProject(item.id)">
               <text class="project-choice__mark" aria-hidden="true">{{ item.id === projectId ? '●' : '○' }}</text>
               <image :src="item.cover" class="project-choice__image" mode="aspectFill" />
               <text class="project-choice__text">{{ item.name }}</text>
@@ -198,12 +200,12 @@ watch(() => props.activation, () => {
           <scroll-view v-if="matchingTherapists.length" scroll-x class="therapist-scroll">
           <view class="therapist-grid">
             <button class="ui-choice therapist-choice" :class="{ 'ui-choice--selected': !therapistId }"
-              :disabled="submitting" @tap="changeTherapist('')">
-              <text class="therapist-symbol" aria-hidden="true">✧</text><text>门店安排</text><text class="therapist-status">随机安排</text>
+              :disabled="submitting" :aria-pressed="!therapistId" @tap="changeTherapist('')">
+              <view class="therapist-avatar"><text class="therapist-symbol" aria-hidden="true">✧</text><text v-if="!therapistId" class="therapist-check" aria-hidden="true">✓</text></view><text>门店安排</text><text class="therapist-status">随机安排</text>
             </button>
             <button v-for="item in matchingTherapists" :key="item.id" class="ui-choice therapist-choice"
-              :class="{ 'ui-choice--selected': item.id === therapistId }" :disabled="submitting" @tap="changeTherapist(item.id)">
-              <image :src="item.portrait" class="therapist-choice__portrait" mode="aspectFill" />
+              :class="{ 'ui-choice--selected': item.id === therapistId }" :disabled="submitting" :aria-pressed="item.id === therapistId" @tap="changeTherapist(item.id)">
+              <view class="therapist-avatar"><image :src="item.portrait" class="therapist-choice__portrait" mode="aspectFill" /><text v-if="item.id === therapistId" class="therapist-check" aria-hidden="true">✓</text></view>
               <text>{{ item.name }}</text>
               <text class="therapist-status">可指定</text>
             </button>
@@ -211,10 +213,17 @@ watch(() => props.activation, () => {
           </scroll-view>
           <text v-else class="ui-caption">暂无匹配的技师，可以更换项目或时间。</text>
         </view>
-        <view class="booking-panel">
-          <view class="ui-row section-head"><text class="ui-section-title">备注</text><text class="ui-caption">{{ note.length }}/200</text></view>
-          <textarea v-model="note" class="note" :maxlength="200" placeholder="填写希望门店提前了解的事项（选填）"
-            :disabled="submitting" :cursor-spacing="16" @focus="noteFocused = true" @blur="noteFocused = false" />
+        <view class="booking-panel note-panel">
+          <button class="ui-link note-toggle" :disabled="submitting" :aria-expanded="noteExpanded" @tap="noteExpanded = !noteExpanded">
+            <text class="note-toggle__label">备注</text>
+            <text class="note-toggle__summary" :class="{ 'note-toggle__summary--filled': note }">{{ note || '请填写备注信息（选填）' }}</text>
+            <text class="note-toggle__arrow" aria-hidden="true">{{ noteExpanded ? '⌃' : '›' }}</text>
+          </button>
+          <view v-if="noteExpanded" class="note-editor">
+            <textarea v-model="note" class="note" :maxlength="200" placeholder="填写希望门店提前了解的事项（选填）"
+              :disabled="submitting" :cursor-spacing="16" @focus="noteFocused = true" @blur="noteFocused = false" />
+            <text class="note-count">{{ note.length }}/200</text>
+          </view>
         </view>
         <StatusPanel v-if="submissionError" title="预约未完成" :description="submissionError" tone="error" />
       </view>
@@ -241,27 +250,40 @@ watch(() => props.activation, () => {
 .booking-calendar .section-head { margin-bottom: var(--space-1); }
 .week-link { flex-shrink: 0; }
 .date-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-.date-choice { padding: 6px 0; min-height: 62px; font-size: 12px; }
+.date-choice.ui-choice { padding: 7px 0; min-height: 68px; border: 0; border-radius: 18px; background: transparent; font-size: 12px; }
+.date-choice.ui-choice[disabled] { color: #aaa09c; background: transparent; }
+.date-choice.ui-choice--selected { color: var(--color-brand); background: #f3e4d5; }
 .choice-caption { display: block; margin-top: var(--space-1); }
 .lunar, .therapist-status { color: var(--color-muted); font-size: 11px; }
 .slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.slot-choice { min-height: 58px; }
-.date-choice.ui-choice--selected, .slot-choice.ui-choice--selected, .project-choice.ui-choice--selected, .therapist-choice.ui-choice--selected {
-  border-color: #c69c6d; box-shadow: inset 0 0 0 1px #c69c6d62;
-}
+.slot-choice.ui-choice { min-height: 58px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .65); }
+.slot-choice.ui-choice--selected { color: var(--color-brand); background: #f1e0d0; box-shadow: inset 0 0 0 1px #c69c6d; }
+.slot-choice.ui-choice[disabled] { color: #aaa09c; background: rgba(230, 225, 223, .55); }
 .section-head { margin-bottom: var(--space-3); }
 .section-head .ui-section-title { margin: 0; }
-.project-choice { display: flex; align-items: center; gap: var(--space-2); text-align: left; }
+.project-choice.ui-choice { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 60px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.project-choice.ui-choice + .project-choice.ui-choice { border-top: 1px solid var(--color-border); }
+.project-choice.ui-choice--selected { color: var(--color-text); background: transparent; }
 .project-choice__image { width: 46px; height: 40px; flex-shrink: 0; border-radius: 6px; }
 .project-choice__text { flex: 1; min-width: 0; }
-.project-choice__mark { color: var(--color-brand); }
+.project-choice__mark { width: 20px; color: var(--color-brand); text-align: center; font-size: 16px; }
 .project-choice__price { flex-shrink: 0; }
 .therapist-scroll { width: 100%; white-space: nowrap; }
-.therapist-grid { display: inline-flex; gap: var(--space-2); }
-.therapist-choice { display: flex; flex: 0 0 97px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 102px; }
-.therapist-choice__portrait, .therapist-symbol { width: 38px; height: 38px; border-radius: 50%; }
-.therapist-symbol { background: var(--color-selection); color: var(--color-brand); text-align: center; line-height: 38px; font-size: 22px; }
-.note { width: 100%; box-sizing: border-box; min-height: 68px; height: 68px; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font-size: 14px; }
+.therapist-grid { display: inline-flex; gap: var(--space-3); }
+.therapist-choice.ui-choice { display: flex; flex: 0 0 76px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 100px; padding: 4px 0; border: 0; background: transparent; }
+.therapist-choice.ui-choice--selected { color: var(--color-brand); background: transparent; font-weight: 650; }
+.therapist-avatar { position: relative; width: 48px; height: 48px; }
+.therapist-choice__portrait, .therapist-symbol { display: block; width: 48px; height: 48px; border-radius: 50%; }
+.therapist-symbol { background: var(--color-selection); color: var(--color-brand); text-align: center; line-height: 48px; font-size: 22px; }
+.therapist-check { position: absolute; right: -2px; bottom: -2px; width: 17px; height: 17px; border: 2px solid #fff8f5; border-radius: 50%; background: #a5754d; color: white; font-size: 11px; line-height: 17px; text-align: center; }
+.note-toggle.ui-link { display: flex; width: 100%; min-height: 52px; padding: 0; color: var(--color-text); text-align: left; }
+.note-toggle__label { flex-shrink: 0; font-size: var(--text-body); font-weight: 650; }
+.note-toggle__summary { flex: 1; min-width: 0; padding: 0 var(--space-3); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-toggle__summary--filled { color: var(--color-text); }
+.note-toggle__arrow { color: var(--color-muted); font-size: 20px; }
+.note-editor { padding: var(--space-2) var(--space-3); border-radius: 12px; background: rgba(255, 255, 255, .65); }
+.note { width: 100%; box-sizing: border-box; height: 68px; padding: 0; background: transparent; color: var(--color-text); font-size: 14px; }
+.note-count { display: block; color: var(--color-muted); font-size: 11px; text-align: right; }
 .total { display: block; font-size: 17px; }
 .schedule-submit { width: 52%; }
 </style>
