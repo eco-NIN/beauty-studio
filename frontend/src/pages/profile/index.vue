@@ -78,10 +78,14 @@ onShow(async () => {
         </view>
       </view>
 
-      <view class="ui-surface">
-        <view class="ui-row"><text class="ui-section-title inline-title">我的订单</text><button class="ui-link" @tap="orders">全部订单 ›</button></view>
+      <view class="profile-section">
+        <view class="ui-row profile-section__heading">
+          <text class="ui-section-title profile-section__title">我的订单</text>
+          <button class="ui-link profile-section__link" @tap="orders">全部订单 ›</button>
+        </view>
         <view class="profile-order-grid">
-          <button v-for="item in orderStatuses" :key="item" class="ui-choice order-shortcut" @tap="openOrders(item)">
+          <button v-for="item in orderStatuses" :key="item" class="ui-link order-shortcut"
+            hover-class="profile-row--pressed" @tap="openOrders(item)">
             <view class="order-shortcut__art" aria-hidden="true">
               <image v-if="orderIcons[item]" :src="artwork + orderIcons[item]" class="order-shortcut__icon" mode="aspectFit" />
               <view v-else class="order-shortcut__clock" />
@@ -92,9 +96,12 @@ onShow(async () => {
         </view>
       </view>
 
-      <view class="ui-surface">
-        <text class="ui-section-title">我的服务</text>
-        <view v-for="item in serviceLinks" :key="item.id" class="service-row">
+      <view class="profile-section">
+        <view class="profile-section__heading">
+          <text class="ui-section-title profile-section__title">我的服务</text>
+        </view>
+        <button v-for="item in serviceLinks" :key="item.id" class="ui-link profile-row service-row"
+          hover-class="profile-row--pressed" @tap="support(item.id)">
           <view class="service-row__identity">
             <image class="service-row__portrait" :src="artwork + item.portrait" mode="aspectFill" aria-hidden="true" />
             <view>
@@ -102,14 +109,17 @@ onShow(async () => {
               <text class="ui-caption">{{ item.description }}</text>
             </view>
           </view>
-          <view class="service-row__action"><UiButton variant="secondary" @press="support(item.id)">咨询 ›</UiButton></view>
-        </view>
+          <text class="service-row__action">咨询 ›</text>
+        </button>
       </view>
 
-      <view class="ui-surface">
-        <text class="ui-section-title inline-title">我的权益</text>
+      <view class="profile-section">
+        <view class="profile-section__heading">
+          <text class="ui-section-title profile-section__title">我的权益</text>
+        </view>
         <template v-if="demoEnabled">
-          <button v-for="benefit in benefits" :key="benefit.label" class="ui-link benefit-row" @tap="showBenefit(benefit)">
+          <button v-for="benefit in benefits" :key="benefit.label" class="ui-link profile-row benefit-row"
+            hover-class="profile-row--pressed" @tap="showBenefit(benefit)">
             <text><text class="benefit-row__mark" aria-hidden="true">◇</text>{{ benefit.label }}</text><text aria-hidden="true">›</text>
           </button>
         </template>
@@ -127,7 +137,11 @@ onShow(async () => {
 .profile-account { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-2); }
 .profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 650; }
 .profile-account__login { align-self: flex-start; }
-.inline-title { margin: 0; }
+.profile-section { padding: 0 var(--space-2); }
+.profile-section + .profile-section { margin-top: var(--space-3); }
+.profile-section__heading { display: flex; align-items: center; min-height: var(--touch-target); }
+.profile-section__title { margin: 0; }
+.profile-section__link { padding: 0 0 0 var(--space-2); }
 .member { position: relative; aspect-ratio: 720 / 316; min-height: 135px; }
 .member__asset { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
 .member__content { position: absolute; top: 24%; left: 12%; right: 12%; display: grid; gap: var(--space-2); }
@@ -144,7 +158,7 @@ onShow(async () => {
 .profile-order-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .order-shortcut {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 5px; min-height: 69px; padding: 4px 0; border-color: transparent; background: transparent;
+  gap: 5px; min-height: 64px; padding: 4px 0; color: var(--color-text); line-height: var(--line-title);
 }
 .order-shortcut__art, .order-shortcut__icon { display: block; width: 26px; height: 26px; }
 .order-shortcut__clock { position: relative; width: 20px; height: 20px; margin: 2px; box-sizing: border-box; border: 1.5px solid; border-radius: 50%; }
@@ -153,14 +167,18 @@ onShow(async () => {
   position: absolute; top: 2px; right: 6px; min-width: 16px; padding: 0 2px;
   border-radius: 12px; background: #a22e46; color: white; font-size: 10px; line-height: 16px;
 }
-.service-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; }
-.service-row + .service-row { border-top: 1px solid var(--color-border); }
-.service-row__name { font-weight: 650; margin-right: 8px; }
+.profile-row {
+  display: flex; width: 100%; justify-content: space-between; gap: var(--space-2); padding: 0;
+  box-sizing: border-box; border-radius: 0; text-align: left; line-height: var(--line-body);
+}
+.profile-row + .profile-row { border-top: 1px solid var(--color-border); }
+.profile-row--pressed { background: var(--color-selection); }
+.service-row { min-height: 62px; padding: var(--space-2) 0; }
+.service-row__name { color: var(--color-text); font-size: var(--text-body); font-weight: 650; margin-right: 8px; }
 .service-row__identity { display: flex; align-items: center; gap: var(--space-2); }
 .service-row__portrait { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
 .human-tag { color: var(--color-error); background: var(--color-error-bg); }
-.service-row__action { width: 78px; flex-shrink: 0; }
-.benefit-row { display: flex; width: 100%; justify-content: space-between; font-size: var(--text-body); }
-.benefit-row + .benefit-row { border-top: 1px solid var(--color-border); }
+.service-row__action { flex-shrink: 0; }
+.benefit-row { color: var(--color-text); font-size: var(--text-body); }
 .benefit-row__mark { margin-right: var(--space-2); color: var(--color-brand); }
 </style>
