@@ -114,7 +114,17 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.client.put(url, headers=self.headers(manager)).status_code, 204)
         profile = self.client.get("/api/auth/me", headers=self.headers(customer)).json()
         self.assertEqual(profile["memberships"][0]["role"], "staff")
+        browser = TestClient(app, base_url="https://testserver")
+        challenge = browser.post("/api/auth/manager/start").json()
+        approval = self.client.post("/api/auth/manager/approve", json={"code": challenge["code"]},
+                                    headers=self.headers(customer))
+        self.assertEqual(approval.status_code, 204)
+        exchange = browser.post("/api/auth/manager/exchange", json={"browser_key": challenge["browser_key"]})
+        self.assertEqual(exchange.status_code, 200)
+        services_url = f"/api/manage/stores/{self.store}/services"
+        self.assertEqual(browser.get(services_url).status_code, 200)
         self.assertEqual(self.client.delete(url, headers=self.headers(manager)).status_code, 204)
+        self.assertEqual(browser.get(services_url).status_code, 403)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(customer)).json()["memberships"], [])
 
     def create_store(self, owner_id: str) -> None:
@@ -203,6 +213,41 @@ class AuthTests(unittest.TestCase):
         self.assertEqual((moved["id"], moved["slot_id"], moved["price_cents"]), (record["id"], slots[1], 29800))
         board = self.client.get(f"{manage}/bookings?first={days[0]}&last={days[1]}", headers=owner_headers)
         self.assertEqual({row["status"] for row in board.json()}, {"scheduled", "cancelled"})
+
+    def test_closing_window_keeps_booking_and_started_window_disallows_changes(self) -> None:
+        owner, customer = self.login("owner"), self.login("customer")
+        self.create_store(owner["profile"]["id"])
+        owner_headers, customer_headers = self.headers(owner), self.headers(customer)
+        manage, public = f"/api/manage/stores/{self.store}", f"/api/stores/{self.namespace}"
+        service = self.client.post(f"{manage}/services", headers=owner_headers, json={
+            "name": "护理", "duration_minutes": 60, "price_cents": 29800,
+        }).json()
+        today = date.fromisoformat(self.client.get(public).json()["today"])
+        dates = [(today + timedelta(days=offset)).isoformat() for offset in (2, 3)]
+        slots = self.client.post(f"{manage}/slots", headers=owner_headers, json={
+            "dates": dates, "starts_at": "10:00", "ends_at": "12:00", "capacity": 2,
+        }).json()["ids"]
+        payload = {"request_id": str(uuid4()), "service_id": service["id"], "slot_id": slots[0]}
+        response = self.client.post(f"{public}/bookings", headers=customer_headers, json=payload)
+        self.assertEqual(response.status_code, 201)
+        detail = f"{public}/bookings/{response.json()['id']}"
+        closed = self.client.put(f"{manage}/slots/{slots[0]}", headers=owner_headers,
+                                 json={"capacity": 2, "is_open": False})
+        self.assertEqual(closed.status_code, 200)
+        self.assertEqual(self.client.get(detail, headers=customer_headers).json()["status"], "scheduled")
+        self.assertEqual(self.client.post(f"{public}/bookings", headers=customer_headers,
+                                         json={**payload, "request_id": str(uuid4())}).status_code, 409)
+        with get_engine().begin() as connection:
+            connection.execute(text("""
+                UPDATE store_slots SET is_open = true, starts_at = now() - interval '1 minute',
+                    ends_at = now() + interval '1 hour' WHERE id = :slot
+            """), {"slot": slots[0]})
+        self.assertEqual(self.client.post(f"{public}/bookings", headers=customer_headers,
+                                         json={**payload, "request_id": str(uuid4())}).status_code, 409)
+        self.assertEqual(self.client.post(detail + "/move", headers=customer_headers,
+                                         json={"request_id": str(uuid4()), "slot_id": slots[1]}).status_code, 409)
+        self.assertEqual(self.client.post(detail + "/cancel", headers=customer_headers).status_code, 409)
+        self.assertEqual(self.client.get(detail, headers=customer_headers).json()["slot_id"], slots[0])
 
     @unittest.skipUnless(os.environ.get("MINI_PROGRAM_SMOKE_BUILD"), "Provide the compiled API-mode mini program.")
     def test_compiled_mini_program_and_manager_share_booking_records(self) -> None:
