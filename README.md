@@ -50,6 +50,16 @@ docker compose ps
 
 数据库只绑定到 `127.0.0.1:5432`。数据库名、用户名和本地开发密码见 `compose.yaml`。生产环境需要独立的数据库配置。
 
+启动数据库后，在 `backend/` 下执行迁移：
+
+```sh
+export DATABASE_URL=postgresql+psycopg://beauty_studio:beauty_studio_dev@127.0.0.1:5432/beauty_studio
+uv run --locked alembic upgrade head
+uv run --locked alembic current
+```
+
+部署环境通过环境变量注入自己的 `DATABASE_URL`。应用启动与数据库迁移分开执行。
+
 ## 提交前验证
 
 ```sh

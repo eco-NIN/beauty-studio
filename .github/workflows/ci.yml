@@ -11,6 +11,18 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: beauty_studio
+          POSTGRES_USER: beauty_studio
+          POSTGRES_PASSWORD: beauty_studio_dev
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U beauty_studio -d beauty_studio" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://beauty_studio:beauty_studio_dev@127.0.0.1:5432/beauty_studio
     defaults:
       run:
         working-directory: backend
@@ -20,6 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --locked
+      - run: uv run --locked alembic upgrade head
       - run: uv run --locked python -m unittest discover -s tests -v
 
   wechat:
