@@ -9,6 +9,7 @@ page {
   --color-action-pressed: #694124;
   --color-selection: #f6e9da;
   --gold-gradient: linear-gradient(113deg, #f8e6ca 0%, #e4c290 56%, #c69c6d 100%);
+  --page-intro-blush: radial-gradient(ellipse 54% 60% at 39% 50%, #efd3da9c 0%, #efd3da45 42%, transparent 82%);
   --glass-shadow: 0 5px 15px #a4675720, inset 0 1px 0 #fffaf5;
   --color-text: #39251f;
   --color-muted: #695954;
@@ -24,6 +25,7 @@ page {
   --text-body: 15px;
   --text-title: 20px;
   --text-heading: 27px;
+  --text-page-title: 28px;
   --text-brand: 39px;
   --text-brand-compact: 32px;
   --line-body: 1.55;

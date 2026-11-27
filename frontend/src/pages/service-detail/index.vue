@@ -72,7 +72,7 @@ onLoad(query => {
   background: linear-gradient(180deg, #42281a29, transparent 28%, transparent 72%, var(--color-background));
 }
 .detail-summary { position: relative; margin-top: -34px; background: var(--color-glass); box-shadow: var(--glass-shadow); }
-.detail-title { font-size: 28px; font-weight: 750; }
+.detail-title { font-size: var(--text-page-title); font-weight: 700; }
 .detail-price { display: block; font-family: var(--font-brand); font-size: 28px; margin: var(--space-1) 0; }
 .detail-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .process { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
