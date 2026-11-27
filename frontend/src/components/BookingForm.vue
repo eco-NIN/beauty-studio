@@ -174,8 +174,8 @@ watch(() => props.activation, () => {
             <view class="slot-grid">
               <button v-for="slot in slots" :key="slot.id" class="ui-choice slot-choice" :disabled="submitting || !usable(slot)"
                 :class="{ 'ui-choice--selected': slot.id === slotId }" :aria-pressed="slot.id === slotId" @tap="chooseSlot(slot.id)">
-                <text>{{ slot.label }}</text>
-                <text class="choice-caption">{{ !slot.remaining ? '已满' : !usable(slot) ? '不可约' : '余 ' + slot.remaining + ' 位' }}</text>
+                <text class="slot-choice__time">{{ slot.label }}</text>
+                <text class="slot-choice__availability" :class="{ 'slot-choice__availability--unavailable': !usable(slot) }">{{ !slot.remaining ? '已满' : !usable(slot) ? '不可约' : '余 ' + slot.remaining + ' 位' }}</text>
               </button>
             </view>
           </LoadState>
@@ -255,8 +255,11 @@ watch(() => props.activation, () => {
 .date-choice.ui-choice--selected { color: var(--color-brand); background: #f3e4d5; }
 .choice-caption { display: block; margin-top: var(--space-1); }
 .lunar, .therapist-status { color: var(--color-muted); font-size: 11px; }
-.slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.slot-choice.ui-choice { min-height: 58px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, .65); }
+.slot-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.slot-choice.ui-choice { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 8px 14px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .65); text-align: left; }
+.slot-choice__time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.slot-choice__availability { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; background: #f4e7db; color: #79502e; font-size: 11px; line-height: 1.5; }
+.slot-choice__availability--unavailable { background: #e5dfdc; color: #756b67; }
 .slot-choice.ui-choice--selected { color: var(--color-brand); background: #f1e0d0; box-shadow: inset 0 0 0 1px #c69c6d; }
 .slot-choice.ui-choice[disabled] { color: #aaa09c; background: rgba(230, 225, 223, .55); }
 .section-head { margin-bottom: var(--space-3); }
