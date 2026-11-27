@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import LoadState from '../../components/LoadState.vue'
 import OrderCard from '../../components/OrderCard.vue'
@@ -7,7 +7,7 @@ import PageIntro from '../../components/PageIntro.vue'
 import UiButton from '../../components/UiButton.vue'
 import { demoEnabled, getProfile } from '../../services/booking'
 import { openSchedule } from '../../services/booking-session'
-import { type Order, type OrderFilter, listOrders, orderStatuses, takeOrderFilter } from '../../services/orders'
+import { type Order, type OrderFilter, listOrders, orderStatuses, parseOrderFilter } from '../../services/orders'
 import { useLoad } from '../../services/use-load'
 
 const filters: readonly OrderFilter[] = ['全部', ...orderStatuses]
@@ -19,10 +19,11 @@ function refresh() { return load(listOrders) }
 function details(id: string) { uni.navigateTo({ url: '/pages/order-detail/index?id=' + encodeURIComponent(id) }) }
 function reserve(projectId: string) { openSchedule({ projectId }) }
 function login() { uni.navigateTo({ url: '/pages/login/index' }) }
+onLoad(query => {
+  filter.value = parseOrderFilter(query?.filter)
+})
 onShow(() => {
   signedIn.value = !!getProfile()
-  const preset = takeOrderFilter()
-  if (preset) filter.value = preset
   void refresh()
 })
 </script>

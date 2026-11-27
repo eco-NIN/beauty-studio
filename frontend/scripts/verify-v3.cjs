@@ -6,7 +6,6 @@ function loadTarget(target) {
   const root = path.resolve(__dirname, '..', 'dist', target, 'mp-weixin')
   const vendor = require.resolve(path.join(root, 'common/vendor.js'))
   const storage = new Map([['beauty-studio:booking-demo:v1:bookings', 'legacy snapshot']])
-  const tabVisits = []
   const navigation = []
   require.cache[vendor] = {
     exports: {
@@ -14,14 +13,15 @@ function loadTarget(target) {
         getStorageSync: key => structuredClone(storage.get(key)),
         setStorageSync: (key, value) => storage.set(key, structuredClone(value)),
         removeStorageSync: key => storage.delete(key),
-        switchTab: options => tabVisits.push(options.url),
         navigateTo: options => navigation.push(options.url),
       },
     },
   }
 
   const app = require(path.join(root, 'app.json'))
-  assert.deepEqual(app.tabBar.list.map(item => item.text), ['首页', '预约', '订单', '我的'])
+  assert.deepEqual(app.tabBar.list.map(item => item.text), ['首页', '预约', '我的'])
+  assert(app.pages.includes('pages/orders/index'))
+  assert(!app.tabBar.list.some(item => item.pagePath === 'pages/orders/index'))
   assert.equal(app.tabBar.list.some(item => item.pagePath.endsWith('schedule/index')), false)
   for (const tab of app.tabBar.list) {
     assert(fs.existsSync(path.join(root, tab.iconPath)))
@@ -34,13 +34,12 @@ function loadTarget(target) {
     layout: require(path.join(root, 'services/home-layout.js')),
     session: require(path.join(root, 'services/booking-session.js')),
     storage,
-    tabVisits,
     navigation,
   }
 }
 
 async function main() {
-  const { booking, orders, layout, session, storage, tabVisits, navigation } = loadTarget('dev')
+  const { booking, orders, layout, session, storage, navigation } = loadTarget('dev')
   assert.equal(booking.demoEnabled, true)
   assert.deepEqual(layout.resolveHomeLayout().map(item => item.type), ['brand', 'activity', 'featured'])
   const revised = layout.resolveHomeLayout({
@@ -110,12 +109,16 @@ async function main() {
   const paidOrders = await orders.listOrders()
   assert(paidOrders.every(order => order.id !== edited.id))
   assert.equal((await orders.getOrder(paidOrders[0].id)).number, paidOrders[0].number)
-  for (const status of orders.orderStatuses) {
+  for (const status of ['全部', ...orders.orderStatuses]) {
     orders.openOrders(status)
-    assert.equal(tabVisits.at(-1), '/pages/orders/index')
-    assert.equal(orders.takeOrderFilter(), status)
-    assert.equal(orders.takeOrderFilter(), undefined)
+    const url = new URL(navigation.at(-1), 'https://test.invalid')
+    assert.equal(url.pathname, '/pages/orders/index')
+    assert.equal(url.searchParams.get('filter'), status)
+    assert.equal(orders.parseOrderFilter(url.searchParams.get('filter')), status)
+    assert.equal(orders.parseOrderFilter(encodeURIComponent(status)), status)
   }
+  assert.equal(orders.parseOrderFilter(undefined), '全部')
+  assert.equal(orders.parseOrderFilter('unknown'), '全部')
   await booking.signIn('staff')
   assert.deepEqual(await booking.listMyBookings(), [])
   assert.deepEqual(await orders.listOrders(), [])

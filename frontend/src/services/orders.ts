@@ -25,17 +25,12 @@ const examples: readonly Order[] = [
     therapist: '阿美', storeName: brand.storeName, status: '已完成' },
 ]
 
-let pendingFilter: OrderFilter | undefined
-
 export function openOrders(filter: OrderFilter) {
-  pendingFilter = filter
-  uni.switchTab({ url: '/pages/orders/index' })
+  uni.navigateTo({ url: '/pages/orders/index?filter=' + encodeURIComponent(filter) })
 }
 
-export function takeOrderFilter() {
-  const filter = pendingFilter
-  pendingFilter = undefined
-  return filter
+export function parseOrderFilter(value: unknown): OrderFilter {
+  return orderStatuses.find(status => value === status || value === encodeURIComponent(status)) ?? '全部'
 }
 
 export async function listOrders() {

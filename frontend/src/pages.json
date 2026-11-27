@@ -22,7 +22,6 @@
     "list": [
       { "pagePath": "pages/index/index", "text": "首页", "iconPath": "static/v3/tabs/home.png", "selectedIconPath": "static/v3/tabs/home-selected.png" },
       { "pagePath": "pages/appointments/index", "text": "预约", "iconPath": "static/v3/tabs/schedule.png", "selectedIconPath": "static/v3/tabs/schedule-selected.png" },
-      { "pagePath": "pages/orders/index", "text": "订单", "iconPath": "static/v3/tabs/orders.png", "selectedIconPath": "static/v3/tabs/orders-selected.png" },
       { "pagePath": "pages/profile/index", "text": "我的", "iconPath": "static/v3/tabs/profile.png", "selectedIconPath": "static/v3/tabs/profile-selected.png" }
     ]
   },
