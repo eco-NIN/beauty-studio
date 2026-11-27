@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.development.example
+!.env.trial.example
 node_modules/
 dist/
 unpackage/

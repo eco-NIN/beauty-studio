@@ -70,6 +70,8 @@ uv run --locked alembic current
 
 部署时在 `manager/` 执行 `npm run build`，将服务端的 `MANAGER_DIST_DIR` 指向构建产物目录，FastAPI 会在 `/manager/` 提供网页。通过 HTTPS 访问。若本机 HTTP 环境拒绝 Secure Cookie，可仅在本地 API 进程设置 `MANAGER_COOKIE_INSECURE=true`。
 
+独立 HTTPS 试用环境、微信体验包和真机验收步骤见 [试用环境手册](docs/TRIAL_RUNBOOK.md)。
+
 ## 提交前验证
 
 ```sh

@@ -1,0 +1,11 @@
+{$TRIAL_DOMAIN} {
+	encode zstd gzip
+
+	@trial path /api/* /manager /manager/*
+	handle @trial {
+		reverse_proxy api:8000
+	}
+	handle {
+		redir * /manager/ 302
+	}
+}

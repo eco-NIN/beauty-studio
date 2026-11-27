@@ -5,6 +5,7 @@
   "scripts": {
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin",
+    "build:trial": "node scripts/build-trial.cjs",
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
