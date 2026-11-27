@@ -1,5 +1,5 @@
-import { api, storePath } from './api'
-import type { Booking, BookingStatus, Slot } from './booking'
+import { ApiError, api, apiProfile, bookingStorageScope, storePath } from './api'
+import type { Booking, BookingDraft, BookingStatus, Slot } from './booking'
 import type { Service } from './catalog'
 
 type ServiceRow = { id: string; name: string; description: string; cover: string; price_cents: number; duration_minutes: number }
@@ -81,7 +81,38 @@ export async function readLiveBooking(id: string, ownerId: string) {
   return bookingFromApi(row, ownerId)
 }
 
-export async function writeLiveBooking(id: string | undefined, body: Record<string, unknown>, ownerId: string) {
-  const path = id ? bookingPath + '/' + encodeURIComponent(id) + '/move' : bookingPath
-  return bookingFromApi(await api<BookingRow>(path, 'POST', body, true), ownerId)
+function pendingKey(ownerId: string) {
+  return 'suyantang:pending-booking:v1:' + bookingStorageScope + ':' + ownerId
+}
+
+export function pendingLiveBooking(): BookingDraft | null {
+  const ownerId = apiProfile()?.id
+  return ownerId ? uni.getStorageSync(pendingKey(ownerId)) || null : null
+}
+
+export async function writeLiveBooking(draft: BookingDraft, ownerId: string) {
+  const key = pendingKey(ownerId)
+  const previous: BookingDraft | undefined = uni.getStorageSync(key)
+  if (previous && JSON.stringify(previous) !== JSON.stringify(draft)) {
+    throw new ApiError(0, '请先确认上次预约的提交结果。')
+  }
+  uni.setStorageSync(key, draft)
+  const body = { request_id: draft.requestId, slot_id: draft.slotId, note: draft.note.trim() }
+  const path = draft.bookingId ? bookingPath + '/' + encodeURIComponent(draft.bookingId) + '/move' : bookingPath
+  function clearPending() {
+    const current: BookingDraft | undefined = uni.getStorageSync(key)
+    if (current?.requestId === draft.requestId) uni.removeStorageSync(key)
+  }
+  try {
+    const data = await api<BookingRow>(path, 'POST', draft.bookingId ? body : { ...body, service_id: draft.serviceId }, true)
+    const booking = bookingFromApi(data, ownerId)
+    clearPending()
+    return booking
+  } catch (error) {
+    // A connection failure or 5xx may happen after the server commits. Replay the same request.
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401) {
+      clearPending()
+    }
+    throw error
+  }
 }

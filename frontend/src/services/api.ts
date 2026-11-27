@@ -2,6 +2,7 @@ const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') ||
 const storeSlug = import.meta.env.VITE_STORE_SLUG?.trim() || 'suyantang'
 export const backendEnabled = import.meta.env.VITE_BOOKING_MODE === 'api'
 export const storePath = '/stores/' + encodeURIComponent(storeSlug)
+export const bookingStorageScope = baseUrl + ':' + storeSlug
 const sessionKey = 'suyantang:api-session:v1:' + baseUrl
 type Membership = { slug: string; store_id: string; role: 'owner' | 'staff' }
 type ApiProfile = { id: string; name: string; memberships: Membership[] }

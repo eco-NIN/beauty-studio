@@ -7,6 +7,7 @@ const root = resolve(build)
 const vendor = require.resolve(resolve(root, 'common/vendor.js'))
 const storage = new Map()
 let identity = 'owner'
+let loseBookingResponse = false
 require.cache[vendor] = {
   exports: {
     index: {
@@ -19,9 +20,15 @@ require.cache[vendor] = {
         const headers = { ...header }
         if (method === 'POST') headers['Content-Type'] = 'application/json'
         fetch(url, { method, headers, body: method === 'POST' ? JSON.stringify(data) : undefined })
-          .then(async response => success({
-            statusCode: response.status, data: response.status === 204 ? undefined : await response.json(),
-          }), fail)
+          .then(async response => {
+            if (loseBookingResponse && method === 'POST' && url.endsWith('/bookings') && response.status === 201) {
+              loseBookingResponse = false
+              await response.text()
+              fail()
+              return
+            }
+            success({ statusCode: response.status, data: response.status === 204 ? undefined : await response.json() })
+          }, fail)
       },
     },
   },
@@ -82,7 +89,22 @@ async function verify() {
   assert.equal(openSlots[0].remaining, 1)
   const draft = { requestId: session.newRequestId(), serviceId: project.id, date: first,
     slotId: slots.ids[0], therapistId: '', note: '试用验证' }
-  const created = await booking.submitBooking(draft)
+  loseBookingResponse = true
+  await assert.rejects(booking.submitBooking(draft), { status: 0 })
+  assert.deepEqual(calendar.pendingLiveBooking(), draft)
+  assert.equal((await booking.listSlots(first, project.id))[0].status, 'full')
+  await assert.rejects(booking.submitBooking({ ...draft, requestId: session.newRequestId(), slotId: slots.ids[1] }),
+    /请先确认上次预约的提交结果/)
+  await booking.signOut()
+  assert.equal(calendar.pendingLiveBooking(), null)
+  identity = 'visitor'
+  await auth.signInWithWechat()
+  assert.equal(calendar.pendingLiveBooking(), null)
+  await booking.signOut()
+  identity = 'customer'
+  await auth.signInWithWechat()
+  const created = await booking.submitBooking(calendar.pendingLiveBooking())
+  assert.equal(calendar.pendingLiveBooking(), null)
   assert.equal(created.ownerId, customer.id)
   assert.equal(created.therapist.name, '门店安排')
   assert.equal(created.slot.label, '10:00–12:00')

@@ -7,13 +7,13 @@ import PageTop from './PageTop.vue'
 import StatusPanel from './StatusPanel.vue'
 import UiButton from './UiButton.vue'
 import {
-  type Slot, BookingError, getBooking, getBookingWeeks, getDateOptions, getProfile, listServices, listSlots, listTherapists, submitBooking,
+  type BookingDraft, type Slot, BookingError, getBooking, getBookingWeeks, getDateOptions, getProfile, listServices, listSlots, listTherapists, submitBooking,
 } from '../services/booking'
 import { type ScheduleOptions, finishBooking, newRequestId } from '../services/booking-session'
 import { type Service, type Therapist, formatPrice } from '../services/catalog'
 import { useLoad } from '../services/use-load'
 import { backendEnabled } from '../services/api'
-import { liveToday, liveWeek, liveWeekOffset } from '../services/live-booking'
+import { liveToday, liveWeek, liveWeekOffset, pendingLiveBooking } from '../services/live-booking'
 
 const props = defineProps<{ options?: ScheduleOptions; tabEntry?: boolean; activation: number }>()
 const emit = defineEmits<{ (event: 'completed'): void }>()
@@ -33,6 +33,7 @@ const noteExpanded = ref(false)
 const noteFocused = ref(false)
 const submitting = ref(false)
 const submissionError = ref('')
+const pendingSubmission = ref(backendEnabled ? pendingLiveBooking() : null)
 const bookingId = props.options?.bookingId
 let requestId = newRequestId()
 let submittedSelection = ''
@@ -131,21 +132,21 @@ function changeTherapist(id: string) {
   submissionError.value = ''
 }
 
-async function submit() {
-  if (!ready.value || submitting.value) return
+async function submit(retry: BookingDraft | null = null) {
+  if (submitting.value || (!retry && (!ready.value || pendingSubmission.value))) return
   if (!getProfile()) {
     uni.navigateTo({ url: '/pages/login/index' })
     return
   }
   submitting.value = true
   submissionError.value = ''
-  if (backendEnabled) {
+  if (backendEnabled && !retry) {
     const selection = JSON.stringify([projectId.value, date.value, slotId.value, note.value.trim()])
     if (submittedSelection && submittedSelection !== selection) requestId = newRequestId()
     submittedSelection = selection
   }
   try {
-    const booking = await submitBooking({
+    const booking = await submitBooking(retry ?? {
       requestId, bookingId, serviceId: projectId.value, date: date.value, slotId: slotId.value,
       therapistId: therapistId.value, note: note.value,
     })
@@ -172,6 +173,7 @@ async function submit() {
       uni.navigateTo({ url: '/pages/login/index' })
     }
   } finally {
+    if (backendEnabled) pendingSubmission.value = pendingLiveBooking()
     submitting.value = false
   }
 }
@@ -180,6 +182,7 @@ function advisors() { uni.navigateTo({ url: '/pages/advisors/index' }) }
 
 void refresh()
 watch(() => props.activation, () => {
+  if (backendEnabled) pendingSubmission.value = pendingLiveBooking()
   if (!loading.value && data.value.services.length && !submitting.value) void refreshSlots()
 })
 </script>
@@ -190,6 +193,10 @@ watch(() => props.activation, () => {
     <PageTop :back="!tabEntry" />
     <view class="booking-form__contents">
       <PageIntro :title="bookingId ? '调整到店预约' : '预约到店'" subtitle="BEAUTY APPOINTMENT" />
+      <view v-if="pendingSubmission" class="ui-stack">
+        <StatusPanel title="上次提交结果待确认" description="重试会使用上次的预约信息。若已经提交成功，就会显示原预约。" />
+        <UiButton variant="secondary" :loading="submitting" @press="submit(pendingSubmission)">重试上次提交</UiButton>
+      </view>
     </view>
     <LoadState :loading="loading" :error="error" :empty="!data.services.length" empty-title="暂无可预约项目" @retry="refresh">
       <view class="ui-stack booking-form__contents">
@@ -272,14 +279,14 @@ watch(() => props.activation, () => {
             <text class="note-count">{{ note.length }}/200</text>
           </view>
         </view>
-        <StatusPanel v-if="submissionError" title="预约未完成" :description="submissionError" tone="error" />
+        <StatusPanel v-if="submissionError && !pendingSubmission" title="预约未完成" :description="submissionError" tone="error" />
       </view>
     </LoadState>
     <ActionBar v-if="!loading && !error && data.services.length && !noteFocused" :above-tab="tabEntry">
       <view class="ui-row">
         <view><text class="ui-caption">合计</text><text class="ui-money total">{{ project ? formatPrice(project.priceCents) + ' 元' : '—' }}</text></view>
         <view class="schedule-submit">
-          <UiButton variant="gold" :disabled="!ready" :loading="submitting" @press="submit">
+          <UiButton variant="gold" :disabled="!ready || !!pendingSubmission" :loading="submitting" @press="submit()">
             {{ submitting ? '正在提交' : bookingId ? '确认改约' : '确认预约' }}
           </UiButton>
         </view>

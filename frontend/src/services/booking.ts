@@ -239,9 +239,8 @@ export async function listMyBookings() {
 export async function submitBooking(draft: BookingDraft): Promise<Booking> {
   if (backendEnabled) {
     const { id } = currentProfile()
-    const body = { request_id: draft.requestId, slot_id: draft.slotId, note: draft.note.trim() }
     try {
-      return await writeLiveBooking(draft.bookingId, draft.bookingId ? body : { ...body, service_id: draft.serviceId }, id)
+      return await writeLiveBooking(draft, id)
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) throw new BookingError('conflict', error.message)
       if (error instanceof ApiError && error.status === 401) throw new BookingError('signed-out', error.message)
