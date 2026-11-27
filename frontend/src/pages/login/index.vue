@@ -31,7 +31,7 @@ async function enter() {
     <PageTop back />
     <HomeBrand :module="{ id: 'login', type: 'brand', visible: true }" />
     <view v-if="demoEnabled" class="ui-surface login-options">
-      <text class="ui-section-title">演示身份</text>
+      <text class="ui-section-title">选择身份</text>
       <view class="login-options__roles">
         <button
           v-for="option in choices"
@@ -44,8 +44,7 @@ async function enter() {
           @tap="role = option"
         >{{ roleLabels[option] }}</button>
       </view>
-      <text class="ui-caption">演示登录用于预览页面，无需授权个人资料。</text>
-      <UiButton :loading="signingIn" @press="enter">{{ signingIn ? '正在登录' : '进入演示' }}</UiButton>
+      <UiButton :loading="signingIn" @press="enter">{{ signingIn ? '正在登录' : '登录' }}</UiButton>
     </view>
     <StatusPanel v-else title="微信登录暂未开放" />
     <StatusPanel v-if="error" title="登录失败" :description="error" tone="error" />

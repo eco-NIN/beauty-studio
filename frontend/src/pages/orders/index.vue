@@ -75,7 +75,7 @@ onShow(() => {
     </view>
     <view v-if="!signedIn" class="ui-surface ui-stack">
       <text class="ui-section-title">登录后查看订单</text>
-      <UiButton variant="secondary" :disabled="!demoEnabled" @press="login">{{ demoEnabled ? '微信登录' : '登录暂未开放' }}</UiButton>
+      <UiButton variant="secondary" :disabled="!demoEnabled" @press="login">{{ demoEnabled ? '登录账号' : '登录暂未开放' }}</UiButton>
     </view>
     <LoadState v-else :loading="loading" :error="error" :empty="!visible.length" empty-title="暂无此类订单" @retry="refresh">
       <view class="ui-stack">

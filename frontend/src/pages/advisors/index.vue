@@ -32,7 +32,7 @@ onLoad(refresh)
         <view v-for="item in visible" :key="item.id" class="ui-surface advisor-card">
           <image class="advisor-card__portrait" :src="item.portrait" mode="aspectFill" lazy-load />
           <view class="advisor-card__copy">
-            <view class="advisor-card__heading"><text class="ui-section-title">{{ item.name }}</text><text class="ui-chip">演示</text></view>
+            <view class="advisor-card__heading"><text class="ui-section-title">{{ item.name }}</text></view>
             <text class="ui-caption">从业 {{ item.years }} 年</text>
             <text class="ui-caption">擅长 {{ item.specialty }}</text>
           </view>

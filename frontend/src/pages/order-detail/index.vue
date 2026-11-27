@@ -24,7 +24,7 @@ onLoad(query => {
 <template>
   <view class="ui-page ui-page--action ui-stack">
     <PageTop back />
-    <PageIntro title="订单详情" subtitle="演示交易记录" />
+    <PageIntro title="订单详情" />
     <LoadState :loading="loading" :error="error" :empty="!data" empty-title="找不到该订单" @retry="refresh">
       <view v-if="data" class="ui-surface ui-stack">
         <view class="ui-row"><text class="ui-section-title order-name">{{ data.service.name }}</text><text class="ui-chip">{{ data.status }}</text></view>
@@ -32,7 +32,7 @@ onLoad(query => {
         <view class="ui-row"><text class="ui-caption">到店时间</text><text>{{ formatBookingDate(data.date) }} {{ data.time }}</text></view>
         <view class="ui-row"><text class="ui-caption">技师</text><text>{{ data.therapist }}</text></view>
         <view class="ui-row"><text class="ui-caption">门店</text><text>{{ data.storeName }}</text></view>
-        <view class="ui-row"><text class="ui-caption">演示金额</text><text class="ui-money">{{ formatPrice(data.service.priceCents) }} 元</text></view>
+        <view class="ui-row"><text class="ui-caption">订单金额</text><text class="ui-money">{{ formatPrice(data.service.priceCents) }} 元</text></view>
       </view>
     </LoadState>
     <ActionBar v-if="data && !loading && !error"><UiButton @press="reserve">再次预约 ›</UiButton></ActionBar>

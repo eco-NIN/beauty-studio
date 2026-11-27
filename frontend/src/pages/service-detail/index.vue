@@ -34,7 +34,6 @@ onLoad(query => {
           <text class="ui-money detail-price">{{ formatPrice(data.priceCents) }} 元</text>
           <view class="detail-meta">
             <text class="ui-chip">{{ data.durationMinutes }} 分钟</text>
-            <text v-for="tag in data.demoTags" :key="tag" class="ui-chip">{{ tag }}（演示）</text>
           </view>
         </view>
         <view class="ui-surface">

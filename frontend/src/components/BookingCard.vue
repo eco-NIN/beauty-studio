@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type Booking, formatBookingDate } from '../services/booking'
+import { formatStoreName } from '../services/catalog'
 import UiButton from './UiButton.vue'
 
 withDefaults(defineProps<{ booking: Booking; highlighted?: boolean; busy?: boolean; locked?: boolean; showActions?: boolean }>(), {
@@ -21,7 +22,7 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
       <image :src="booking.service.cover" class="booking-card__image" mode="aspectFill" lazy-load />
       <view>
         <text class="booking-card__service">{{ booking.service.name }}</text>
-        <text class="ui-caption">{{ booking.storeName }} · {{ booking.therapist.name }}</text>
+        <text class="ui-caption">{{ formatStoreName(booking.storeName) }} · {{ booking.therapist.name }}</text>
       </view>
     </view>
     <view v-if="showActions && booking.status === '待服务'" class="booking-card__actions">

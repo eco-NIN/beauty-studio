@@ -27,11 +27,10 @@ const benefits = [
 let refreshVersion = 0
 
 function openLogin() { uni.navigateTo({ url: '/pages/login/index' }) }
-function pendingOrders() { openOrders('待服务') }
 function orders() { openOrders('全部') }
 function support(id: 'ai' | 'human') { uni.navigateTo({ url: '/pages/support/index?type=' + id }) }
 function showBenefit(benefit: typeof benefits[number]) {
-  uni.showModal({ title: benefit.label + '（演示）', content: benefit.description, showCancel: false, confirmText: '知道了' })
+  uni.showModal({ title: benefit.label, content: benefit.description, showCancel: false, confirmText: '知道了' })
 }
 function logout() {
   refreshVersion += 1
@@ -71,23 +70,12 @@ onShow(async () => {
         <image :src="artwork + 'member-ribbon.png'" class="member__asset" mode="aspectFit" aria-hidden="true" />
         <view class="member__content">
           <text class="member__title">悦颜黑金卡</text>
-          <template v-if="demoEnabled">
-            <text class="member__demo">演示数据</text>
-            <view class="member__metrics">
-              <view><text class="member__amount">2680</text><text class="member__label">储值余额</text></view>
-              <view><text class="member__amount">3200</text><text class="member__label">积分</text></view>
-            </view>
-          </template>
+          <view v-if="demoEnabled" class="member__metrics">
+            <view><text class="member__amount">2680</text><text class="member__label">储值余额</text></view>
+            <view><text class="member__amount">3200</text><text class="member__label">积分</text></view>
+          </view>
           <text v-else class="member__label">会员权益待门店配置</text>
         </view>
-      </view>
-
-      <view class="ui-surface profile-shortcuts">
-        <view><text class="profile-shortcuts__label">收藏</text><text class="ui-caption">暂无收藏</text></view>
-        <button class="ui-link profile-shortcuts__link" @tap="pendingOrders">
-          <text class="profile-shortcuts__label">待服务</text>
-          <text class="ui-caption">{{ upcoming === null ? '查看订单 ›' : upcoming + ' 项 ›' }}</text>
-        </button>
       </view>
 
       <view class="ui-surface">
@@ -119,7 +107,7 @@ onShow(async () => {
       </view>
 
       <view class="ui-surface">
-        <view class="ui-row"><text class="ui-section-title inline-title">我的权益</text><text v-if="demoEnabled" class="ui-chip">演示</text></view>
+        <text class="ui-section-title inline-title">我的权益</text>
         <template v-if="demoEnabled">
           <button v-for="benefit in benefits" :key="benefit.label" class="ui-link benefit-row" @tap="showBenefit(benefit)">
             <text><text class="benefit-row__mark" aria-hidden="true">◇</text>{{ benefit.label }}</text><text aria-hidden="true">›</text>
@@ -140,17 +128,19 @@ onShow(async () => {
 .profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 650; }
 .profile-account__login { align-self: flex-start; }
 .inline-title { margin: 0; }
-.member { position: relative; min-height: 154px; }
+.member { position: relative; aspect-ratio: 720 / 316; min-height: 135px; }
 .member__asset { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
-.member__content { position: relative; padding: 31px 24px 15px; }
-.member__title { display: block; font-family: var(--font-brand); color: #f8dfb8; font-size: 25px; }
-.member__label { display: block; color: #f6e8d7; font-size: 12px; }
-.member__demo { position: absolute; top: 39px; right: 26px; font-size: 11px; color: #f6e8d7; }
-.member__metrics { display: flex; gap: 28px; }
-.member__amount { display: block; color: #fae7c9; font-family: var(--font-brand); font-size: 25px; line-height: 1.25; }
-.profile-shortcuts { display: grid; grid-template-columns: repeat(2, 1fr); text-align: center; align-items: center; }
-.profile-shortcuts__label { display: block; color: var(--color-text); font-weight: 650; }
-.profile-shortcuts__link { display: block; border-left: 1px solid var(--color-border); }
+.member__content { position: absolute; top: 24%; left: 12%; right: 12%; display: grid; gap: var(--space-2); }
+.member__title {
+  display: block; color: #f8dfb8; font-family: var(--font-brand);
+  font-size: var(--text-title); font-weight: 650; line-height: var(--line-title);
+}
+.member__label { display: block; color: #f6e8d7; font-size: 12px; line-height: 1.35; }
+.member__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 74px)); gap: var(--space-3); }
+.member__amount {
+  display: block; color: #fae7c9; font-family: var(--font-brand); font-variant-numeric: tabular-nums;
+  font-size: 22px; line-height: 1.2; margin-bottom: 2px;
+}
 .profile-order-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .order-shortcut {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;

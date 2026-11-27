@@ -15,7 +15,7 @@ const scenario = ref<DemoScenario>(getDemoScenario())
 const scenarios: ReadonlyArray<{ id: DemoScenario; label: string }> = [
   { id: 'normal', label: '正常流程' },
   { id: 'empty', label: '无活动与项目' },
-  { id: 'network', label: '下一次演示请求失败' },
+  { id: 'network', label: '下一次请求失败' },
   { id: 'full', label: '全部时段已满' },
   { id: 'conflict', label: '确认时时段被占' },
 ]

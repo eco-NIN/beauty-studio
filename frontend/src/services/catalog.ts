@@ -5,7 +5,7 @@ export const brand = {
   tagline: '轻奢护肤 · 专业焕颜',
   english: 'BEAUTY FOR A BETTER YOU',
   brandPanel: artwork + 'brand-panel.jpg',
-  storeName: '悦颜美学演示门店',
+  storeName: '素颜堂',
   location: null as { latitude: number; longitude: number; address: string } | null,
 }
 
@@ -17,7 +17,6 @@ export interface Service {
   priceCents: number
   cover: string
   heroCover?: string
-  demoTags?: readonly string[]
   steps: readonly string[]
 }
 
@@ -42,7 +41,7 @@ export const services: readonly Service[] = [
   {
     id: 'hydration', name: '深层补水焕颜护理', summary: '从肌肤观察和清洁开始，安排保湿精华与面膜护理。',
     durationMinutes: 120, priceCents: 29800, cover: artwork + 'hydration.jpg',
-    heroCover: artwork + 'hydration-hero.jpg', demoTags: ['敏感肌适用', '含肌肤检测'],
+    heroCover: artwork + 'hydration-hero.jpg',
     steps: ['肌肤观察', '面部清洁', '保湿精华护理', '面膜与护理说明'],
   },
   {
@@ -66,11 +65,15 @@ export const advisors: readonly Therapist[] = [
 
 export const seasonalActivity: Activity = {
   title: '秋冬焕肤季',
-  description: '深层补水焕颜护理 · 演示项目',
+  description: '深层补水焕颜护理',
   image: artwork + 'season-banner.jpg',
   projectId: 'hydration',
 }
 
 export function formatPrice(cents: number) {
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2)
+}
+
+export function formatStoreName(name: string) {
+  return name === '悦颜美学演示门店' ? brand.storeName : name
 }

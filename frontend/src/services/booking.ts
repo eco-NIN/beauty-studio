@@ -51,9 +51,9 @@ export class BookingError extends Error {
 }
 
 const profiles: Record<Role, Profile> = {
-  customer: { id: 'customer', name: '演示顾客', role: 'customer' },
-  staff: { id: 'staff', name: '演示店员', role: 'staff' },
-  owner: { id: 'owner', name: '演示店主', role: 'owner' },
+  customer: { id: 'customer', name: '顾客账号', role: 'customer' },
+  staff: { id: 'staff', name: '店员账号', role: 'staff' },
+  owner: { id: 'owner', name: '店主账号', role: 'owner' },
 }
 const prefix = 'beauty-studio:v3-demo:v1'
 const windows = [
