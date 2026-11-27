@@ -138,13 +138,8 @@ onShow(async () => {
 .profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 650; }
 .profile-account__login { align-self: flex-start; }
 .profile-section { padding: 0 var(--space-2); }
-.profile-section + .profile-section { margin-top: var(--space-4); }
 .profile-section__heading { display: flex; align-items: center; min-height: var(--touch-target); }
-.profile-section__title { position: relative; margin: 0; padding-bottom: 8px; }
-.profile-section__title::after {
-  content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 2px;
-  border-radius: 2px; background: var(--color-gold-line);
-}
+.profile-section__title { margin: 0; }
 .profile-section__link { padding: 0 0 0 var(--space-2); }
 .member { position: relative; aspect-ratio: 720 / 316; min-height: 135px; }
 .member__asset { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
