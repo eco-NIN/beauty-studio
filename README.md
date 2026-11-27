@@ -66,6 +66,8 @@ uv run --locked alembic current
 
 先运行数据库迁移并启动 API。在 `manager/` 执行 `npm ci` 和 `npm run dev`，打开 Vite 提供的 `/manager/` 地址。网页生成登录码，店主或店员通过已登录的小程序确认。API 通过同源路径 `/api` 访问。
 
+小程序通过 `VITE_BOOKING_MODE=api` 启用微信登录，并使用 `VITE_API_BASE_URL` 连接后端。默认门店标识是 `suyantang`，可通过 `VITE_STORE_SLUG` 配置。店主和店员在「我的」确认网页登录，已登录账号可在同处复制内部账号 ID。
+
 部署时在 `manager/` 执行 `npm run build`，将服务端的 `MANAGER_DIST_DIR` 指向构建产物目录，FastAPI 会在 `/manager/` 提供网页。通过 HTTPS 访问。若本机 HTTP 环境拒绝 Secure Cookie，可仅在本地 API 进程设置 `MANAGER_COOKIE_INSECURE=true`。
 
 ## 提交前验证

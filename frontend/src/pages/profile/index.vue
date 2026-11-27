@@ -6,6 +6,7 @@ import RoleBadge from '../../components/RoleBadge.vue'
 import UiButton from '../../components/UiButton.vue'
 import { type Profile, demoEnabled, getProfile, signOut } from '../../services/booking'
 import { type OrderStatus, filterOrderRecords, listOrderRecords, openOrders, orderStatuses } from '../../services/orders'
+import { approveManager, backendEnabled, refreshApiProfile } from '../../services/api'
 
 const profile = ref<Profile | null>(null)
 const upcoming = ref<number | null>(null)
@@ -25,6 +26,9 @@ const benefits = [
   { label: '免费肌肤测', description: '展示会员肌肤检测权益的入口。' },
 ]
 let refreshVersion = 0
+const approving = ref(false)
+const approvalCode = ref('')
+const showApproval = ref(false)
 
 function openLogin() { uni.navigateTo({ url: '/pages/login/index' }) }
 function orders() { openOrders('全部') }
@@ -32,11 +36,39 @@ function support(id: 'ai' | 'human') { uni.navigateTo({ url: '/pages/support/ind
 function showBenefit(benefit: typeof benefits[number]) {
   uni.showModal({ title: benefit.label, content: benefit.description, showCancel: false, confirmText: '知道了' })
 }
-function logout() {
-  refreshVersion += 1
-  signOut()
-  profile.value = null
-  upcoming.value = null
+async function logout() {
+  try {
+    await signOut()
+    refreshVersion += 1
+    profile.value = null
+    upcoming.value = null
+    showApproval.value = false
+    approvalCode.value = ''
+  } catch (cause) {
+    uni.showToast({ title: cause instanceof Error ? cause.message : '退出失败，请重试。', icon: 'none' })
+  }
+}
+
+function copyAccount() {
+  if (profile.value) uni.setClipboardData({ data: profile.value.id })
+}
+
+async function authorizeBrowser() {
+  if (approving.value) return
+  const code = approvalCode.value.replace(/\s/g, '')
+  if (!/^[a-f0-9]{12}$/i.test(code)) {
+    uni.showToast({ title: '请输入网页上的 12 位登录码。', icon: 'none' })
+    return
+  }
+  approving.value = true
+  try {
+    await approveManager(code)
+    showApproval.value = false
+    approvalCode.value = ''
+    uni.showToast({ title: '已确认，请返回网页登录。', icon: 'none' })
+  } catch (cause) {
+    uni.showToast({ title: cause instanceof Error ? cause.message : '确认失败，请重试。', icon: 'none' })
+  } finally { approving.value = false }
 }
 
 onShow(async () => {
@@ -45,6 +77,12 @@ onShow(async () => {
   upcoming.value = null
   if (!profile.value) return
   try {
+    if (backendEnabled) {
+      const verified = await refreshApiProfile()
+      if (version !== refreshVersion) return
+      profile.value = verified
+      if (!verified) return
+    }
     const records = await listOrderRecords()
     if (version === refreshVersion) upcoming.value = filterOrderRecords(records, '待服务').length
   } catch {
@@ -61,10 +99,20 @@ onShow(async () => {
       <view v-if="profile" class="profile-account">
         <text class="profile-account__name">{{ profile.name }}</text>
         <RoleBadge :role="profile.role" />
+        <button v-if="backendEnabled" class="ui-link" @tap="copyAccount">复制账号 ID</button>
       </view>
-      <button v-else class="ui-link profile-account__login" :disabled="!demoEnabled" @tap="openLogin">
-        {{ demoEnabled ? '登录账号 ›' : '登录暂未开放' }}
+      <button v-else class="ui-link profile-account__login" :disabled="!demoEnabled && !backendEnabled" @tap="openLogin">
+        {{ demoEnabled || backendEnabled ? '登录账号 ›' : '登录暂未开放' }}
       </button>
+      <view v-if="backendEnabled && profile && profile.role !== 'customer'" class="profile-section ui-stack">
+        <button class="ui-link profile-account__login" :disabled="approving" @tap="showApproval = !showApproval">
+          {{ showApproval ? '收起网页登录' : '确认网页登录 ›' }}
+        </button>
+        <view v-if="showApproval" class="ui-stack">
+          <input v-model="approvalCode" class="manager-code" :maxlength="14" aria-label="网页登录码" placeholder="输入网页生成的登录码" />
+          <UiButton variant="secondary" :loading="approving" @press="authorizeBrowser">确认此网页登录</UiButton>
+        </view>
+      </view>
 
       <view class="member">
         <image :src="artwork + 'member-ribbon.png'" class="member__asset" mode="aspectFit" aria-hidden="true" />
@@ -137,6 +185,7 @@ onShow(async () => {
 .profile-account { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-2); }
 .profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 650; }
 .profile-account__login { align-self: flex-start; }
+.manager-code { min-height: var(--touch-target); padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: 8px; }
 .profile-section { padding: 0 var(--space-2); }
 .profile-section__heading { display: flex; align-items: center; min-height: var(--touch-target); }
 .profile-section__title { margin: 0; }

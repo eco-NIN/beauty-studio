@@ -8,6 +8,7 @@ import OrderCard from '../../components/OrderCard.vue'
 import PageIntro from '../../components/PageIntro.vue'
 import UiButton from '../../components/UiButton.vue'
 import { type Booking, cancelBooking, demoEnabled, getProfile } from '../../services/booking'
+import { backendEnabled } from '../../services/api'
 import { lastSubmittedBooking, openSchedule } from '../../services/booking-session'
 import { type OrderFilter, type OrderRecord, filterOrderRecords, listOrderRecords, orderFilters, parseOrderFilter } from '../../services/orders'
 import { brand } from '../../services/catalog'
@@ -75,7 +76,7 @@ onShow(() => {
     </view>
     <view v-if="!signedIn" class="ui-stack">
       <text class="ui-section-title">登录后查看订单</text>
-      <UiButton variant="secondary" :disabled="!demoEnabled" @press="login">{{ demoEnabled ? '登录账号' : '登录暂未开放' }}</UiButton>
+      <UiButton variant="secondary" :disabled="!demoEnabled && !backendEnabled" @press="login">{{ demoEnabled || backendEnabled ? '登录账号' : '登录暂未开放' }}</UiButton>
     </view>
     <LoadState v-else :loading="loading" :error="error" :empty="!visible.length" empty-title="暂无此类订单" @retry="refresh">
       <view>

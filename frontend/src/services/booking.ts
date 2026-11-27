@@ -1,6 +1,7 @@
 import { type Service, type Therapist, advisors, brand, seasonalActivity, services } from './catalog'
+import { apiProfile, apiSignOut, backendEnabled } from './api'
 
-export const demoEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true'
+export const demoEnabled = !backendEnabled && (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true')
 export type Role = 'owner' | 'staff' | 'customer'
 export const roleLabels: Record<Role, string> = { owner: '店主', staff: '店员', customer: '顾客' }
 export type DemoScenario = 'normal' | 'empty' | 'network' | 'full' | 'conflict'
@@ -87,6 +88,7 @@ async function request() {
 }
 
 export function getProfile(): Profile | null {
+  if (backendEnabled) return apiProfile()
   if (!demoEnabled) return null
   const role: unknown = uni.getStorageSync(prefix + ':role')
   return role === 'customer' || role === 'staff' || role === 'owner' ? profiles[role] : null
@@ -100,6 +102,7 @@ export async function signIn(role: Role) {
 }
 
 export function signOut() {
+  if (backendEnabled) return apiSignOut()
   if (demoEnabled) uni.removeStorageSync(prefix + ':role')
 }
 
