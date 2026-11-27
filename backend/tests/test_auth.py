@@ -1,5 +1,6 @@
 import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from unittest.mock import patch
 from uuid import uuid4
@@ -22,6 +23,7 @@ class AuthTests(unittest.TestCase):
     def cleanup_database(self) -> None:
         with get_engine().begin() as connection:
             if self.store:
+                connection.execute(text("DELETE FROM bookings WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_slots WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM services WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_memberships WHERE store_id = :id"), {"id": self.store})
@@ -30,6 +32,7 @@ class AuthTests(unittest.TestCase):
                 "DELETE FROM login_identities WHERE namespace = :namespace RETURNING user_id"
             ), {"namespace": self.namespace}).scalars().all()
             for user in users:
+                connection.execute(text("DELETE FROM booking_requests WHERE user_id = :id"), {"id": user})
                 connection.execute(text("DELETE FROM sessions WHERE user_id = :id"), {"id": user})
                 connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user})
 
@@ -100,3 +103,51 @@ class AuthTests(unittest.TestCase):
                                  json={"capacity": 2, "is_open": False}, headers=headers)
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(self.client.get(slots_url).json()[0]["status"], "closed")
+
+    def test_booking_capacity_retry_and_customer_isolation(self) -> None:
+        owner, first, second = (self.login(name) for name in ("owner", "first", "second"))
+        self.create_store(owner["profile"]["id"])
+        manage = f"/api/manage/stores/{self.store}"
+        public = f"/api/stores/{self.namespace}"
+        owner_headers = self.headers(owner)
+        service = {"name": "护理", "duration_minutes": 60, "price_cents": 29800}
+        service_id = self.client.post(f"{manage}/services", json=service, headers=owner_headers).json()["id"]
+        days = [(date.today() + timedelta(days=offset)).isoformat() for offset in (2, 3)]
+        slots = self.client.post(f"{manage}/slots", headers=owner_headers, json={
+            "dates": days, "starts_at": "10:00", "ends_at": "12:00", "capacity": 1,
+        }).json()["ids"]
+        url = f"{public}/bookings"
+        bodies = [{"slot_id": slots[0], "service_id": service_id, "request_id": str(uuid4())}
+                  for _ in (first, second)]
+
+        def book(index: int):
+            return self.client.post(url, json=bodies[index], headers=self.headers((first, second)[index]))
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(book, (0, 1)))
+        self.assertEqual(sorted(response.status_code for response in results), [201, 409])
+        winner_index = next(index for index, response in enumerate(results) if response.status_code == 201)
+        winner, loser = ((first, second)[index] for index in (winner_index, 1 - winner_index))
+        winner_headers, loser_headers = self.headers(winner), self.headers(loser)
+        record = results[winner_index].json()
+        detail = f"{url}/{record['id']}"
+        self.assertEqual(book(winner_index).json(), record)
+        self.assertEqual(self.client.get(detail, headers=loser_headers).status_code, 404)
+        self.assertEqual(self.client.get(url, headers=loser_headers).json(), [])
+        self.assertEqual(self.client.get(f"{manage}/bookings?first={days[0]}&last={days[1]}",
+                                         headers=loser_headers).status_code, 403)
+
+        second_record = self.client.post(url, headers=loser_headers, json={
+            **bodies[1 - winner_index], "slot_id": slots[1],
+        }).json()
+        move = {"slot_id": slots[1], "request_id": str(uuid4())}
+        self.assertEqual(self.client.post(detail + "/move", json=move, headers=winner_headers).status_code, 409)
+        self.assertEqual(self.client.get(detail, headers=winner_headers).json()["slot_id"], slots[0])
+        self.assertEqual(self.client.post(f"{url}/{second_record['id']}/cancel",
+                                          headers=loser_headers).status_code, 200)
+        self.assertEqual(self.client.put(f"{manage}/services/{service_id}", headers=owner_headers,
+                                         json={**service, "price_cents": 32800}).status_code, 200)
+        moved = self.client.post(detail + "/move", json=move, headers=winner_headers).json()
+        self.assertEqual((moved["id"], moved["slot_id"], moved["price_cents"]), (record["id"], slots[1], 29800))
+        board = self.client.get(f"{manage}/bookings?first={days[0]}&last={days[1]}", headers=owner_headers)
+        self.assertEqual({row["status"] for row in board.json()}, {"scheduled", "cancelled"})

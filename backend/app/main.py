@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.auth import router as auth_router
 from app.access import router as access_router
+from app.bookings import router as bookings_router
 from app.catalog import router as catalog_router
 
 
@@ -16,6 +17,7 @@ app = FastAPI(title="Beauty Studio API", version="0.1.0")
 app.include_router(auth_router)
 app.include_router(access_router)
 app.include_router(catalog_router)
+app.include_router(bookings_router)
 
 
 @app.get("/api/health", tags=["system"])
