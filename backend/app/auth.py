@@ -88,9 +88,11 @@ def verified_wechat_identity(code: str) -> tuple[str, str]:
         raise HTTPException(502, "暂时无法连接微信，请重试。") from None
     if not isinstance(data, dict):
         raise HTTPException(502, "微信登录响应异常。")
-    open_id = data.get("openid")
-    if not isinstance(open_id, str) or not open_id or data.get("errcode"):
+    if data.get("errcode"):
         raise HTTPException(401, "微信登录凭证无效，请重试。")
+    open_id = data.get("openid")
+    if not isinstance(open_id, str) or not open_id:
+        raise HTTPException(502, "微信登录响应异常。")
     return app_id, open_id
 
 
