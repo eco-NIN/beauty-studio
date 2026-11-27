@@ -147,7 +147,9 @@ watch(() => props.activation, () => {
   <view class="ui-page ui-page--action ui-stack booking-form">
     <image class="booking-form__background" src="/static/v3/booking-silk.jpg" mode="aspectFill" aria-hidden="true" />
     <PageTop :back="!tabEntry" />
-    <view class="booking-form__contents"><PageIntro :title="bookingId ? '调整到店预约' : '预约到店'" subtitle="BEAUTY APPOINTMENT" /></view>
+    <view class="booking-form__contents">
+      <PageIntro :title="bookingId ? '调整到店预约' : '预约到店'" subtitle="BEAUTY APPOINTMENT" transparent />
+    </view>
     <LoadState :loading="loading" :error="error" :empty="!data.services.length" empty-title="暂无可预约项目" @retry="refresh">
       <view class="ui-stack booking-form__contents">
         <view class="ui-surface booking-panel booking-calendar">
