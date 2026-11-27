@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import date, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -21,6 +22,8 @@ class AuthTests(unittest.TestCase):
     def cleanup_database(self) -> None:
         with get_engine().begin() as connection:
             if self.store:
+                connection.execute(text("DELETE FROM store_slots WHERE store_id = :id"), {"id": self.store})
+                connection.execute(text("DELETE FROM services WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_memberships WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM stores WHERE id = :id"), {"id": self.store})
             users = connection.execute(text(
@@ -50,14 +53,7 @@ class AuthTests(unittest.TestCase):
 
     def test_only_owner_grants_and_revokes_store_roles(self) -> None:
         manager, customer = self.login("owner"), self.login("customer")
-        with get_engine().begin() as connection:
-            self.store = connection.scalar(text("""
-                INSERT INTO stores (slug, name, timezone) VALUES (:slug, '测试门店', 'Asia/Shanghai')
-                RETURNING id
-            """), {"slug": self.namespace})
-            connection.execute(text("""
-                INSERT INTO store_memberships (store_id, user_id, role) VALUES (:store, :user, 'owner')
-            """), {"store": self.store, "user": manager["profile"]["id"]})
+        self.create_store(manager["profile"]["id"])
         url = f"/api/manage/stores/{self.store}/staff/{customer['profile']['id']}"
         self.assertEqual(self.client.put(url, headers=self.headers(customer)).status_code, 403)
         self.assertEqual(self.client.put(url, headers=self.headers(manager)).status_code, 204)
@@ -65,3 +61,42 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(profile["memberships"][0]["role"], "staff")
         self.assertEqual(self.client.delete(url, headers=self.headers(manager)).status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(customer)).json()["memberships"], [])
+
+    def create_store(self, owner_id: str) -> None:
+        with get_engine().begin() as connection:
+            self.store = connection.scalar(text("""
+                INSERT INTO stores (slug, name, timezone) VALUES (:slug, '测试门店', 'Asia/Shanghai')
+                RETURNING id
+            """), {"slug": self.namespace})
+            connection.execute(text("""
+                INSERT INTO store_memberships (store_id, user_id, role) VALUES (:store, :user, 'owner')
+            """), {"store": self.store, "user": owner_id})
+
+    def test_store_updates_are_visible_to_customers(self) -> None:
+        owner = self.login("owner")
+        self.create_store(owner["profile"]["id"])
+        headers = self.headers(owner)
+        manage = f"/api/manage/stores/{self.store}"
+        public = f"/api/stores/{self.namespace}"
+        service = {"name": "护理", "duration_minutes": 60, "price_cents": 29800}
+        result = self.client.post(f"{manage}/services", json=service, headers=headers)
+        self.assertEqual(result.status_code, 201, result.text)
+        service_id = result.json()["id"]
+        self.assertEqual(self.client.get(f"{public}/services").json()[0]["price_cents"], 29800)
+        result = self.client.put(f"{manage}/services/{service_id}",
+                                 json={**service, "active": False}, headers=headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(self.client.get(f"{public}/services").json(), [])
+
+        day = (date.today() + timedelta(days=2)).isoformat()
+        batch = {"dates": [day], "starts_at": "10:00", "ends_at": "12:00", "capacity": 2}
+        result = self.client.post(f"{manage}/slots", json=batch, headers=headers)
+        self.assertEqual(result.status_code, 201, result.text)
+        slot_id = result.json()["ids"][0]
+        self.assertEqual(self.client.post(f"{manage}/slots", json=batch, headers=headers).status_code, 409)
+        slots_url = f"{public}/slots?first={day}&last={day}"
+        self.assertEqual(self.client.get(slots_url).json()[0]["remaining"], 2)
+        result = self.client.put(f"{manage}/slots/{slot_id}",
+                                 json={"capacity": 2, "is_open": False}, headers=headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(self.client.get(slots_url).json()[0]["status"], "closed")

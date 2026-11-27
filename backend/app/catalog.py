@@ -1,0 +1,206 @@
+from datetime import date, datetime, time, timedelta
+from typing import Annotated
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from app.access import require_store_role
+from app.auth import Session, current_session
+from app.database import get_engine
+
+router = APIRouter(tags=["catalog and availability"])
+STORE = "/api/stores/{slug}"
+MANAGE = "/api/manage/stores/{store_id}"
+SERVICE_COLUMNS = "id, name, description, cover, price_cents, duration_minutes, active"
+
+
+class ServiceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    description: str = Field(default="", max_length=2000)
+    cover: str = Field(default="", max_length=500)
+    price_cents: int = Field(ge=0, le=2_147_483_647)
+    duration_minutes: int = Field(gt=0, le=1440)
+    active: bool = True
+
+
+class SlotBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dates: list[date] = Field(min_length=1, max_length=31)
+    starts_at: time
+    ends_at: time
+    capacity: int = Field(gt=0, le=1000)
+
+
+class SlotUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    capacity: int = Field(gt=0, le=1000)
+    is_open: bool
+
+
+def find_store(connection: Connection, slug: str):
+    store = connection.execute(text(
+        "SELECT id, slug, name, timezone FROM stores WHERE slug = :slug"
+    ), {"slug": slug}).mappings().one_or_none()
+    if store is None:
+        raise HTTPException(404, "门店不存在。")
+    return store
+
+
+def day_bounds(first: date, last: date, zone: ZoneInfo) -> dict[str, datetime]:
+    if last < first or (last - first).days > 30 or last >= date.max:
+        raise HTTPException(422, "请选择不超过 31 天的日期范围。")
+    return {
+        "first": datetime.combine(first, time.min, zone),
+        "end": datetime.combine(last + timedelta(days=1), time.min, zone),
+    }
+
+
+def slot_rows(connection: Connection, store, first: date, last: date) -> list[dict]:
+    zone = ZoneInfo(store["timezone"])
+    rows = connection.execute(text("""
+        SELECT s.id, s.starts_at, s.ends_at, s.capacity, s.is_open,
+            (SELECT count(*) FROM bookings b WHERE b.slot_id = s.id AND b.status <> 'cancelled') AS booked,
+            s.starts_at > now() AS upcoming
+        FROM store_slots s
+        WHERE s.store_id = :store AND s.starts_at >= :first AND s.starts_at < :end
+        ORDER BY s.starts_at
+    """), {"store": store["id"], **day_bounds(first, last, zone)}).mappings().all()
+    return [{**row, "starts_at": row["starts_at"].astimezone(zone),
+             "ends_at": row["ends_at"].astimezone(zone)} for row in rows]
+
+
+@router.get(STORE)
+def store_details(slug: str) -> dict:
+    with get_engine().connect() as connection:
+        return dict(find_store(connection, slug))
+
+
+@router.get(STORE + "/services")
+def public_services(slug: str) -> list[dict]:
+    with get_engine().connect() as connection:
+        store = find_store(connection, slug)
+        rows = connection.execute(text(
+            f"SELECT {SERVICE_COLUMNS} FROM services WHERE store_id = :store AND active ORDER BY name, id"
+        ), {"store": store["id"]}).mappings().all()
+        return [dict(row) for row in rows]
+
+
+@router.get(STORE + "/slots")
+def public_slots(slug: str, first: date, last: date) -> list[dict]:
+    with get_engine().connect() as connection:
+        rows = slot_rows(connection, find_store(connection, slug), first, last)
+        return [{
+            "id": row["id"], "starts_at": row["starts_at"], "ends_at": row["ends_at"],
+            "status": "closed" if not row["is_open"] or not row["upcoming"]
+                else "full" if row["capacity"] <= row["booked"] else "available",
+            "remaining": max(0, row["capacity"] - row["booked"])
+                if row["is_open"] and row["upcoming"] else 0,
+        } for row in rows]
+
+
+@router.get(MANAGE + "/services")
+def managed_services(store_id: UUID, session: Session = Depends(current_session)) -> list[dict]:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id)
+        rows = connection.execute(text(
+            f"SELECT {SERVICE_COLUMNS} FROM services WHERE store_id = :store ORDER BY name, id"
+        ), {"store": store_id}).mappings().all()
+        return [dict(row) for row in rows]
+
+
+@router.post(MANAGE + "/services", status_code=201)
+def create_service(store_id: UUID, body: ServiceInput, session: Session = Depends(current_session)) -> dict:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id, owner_only=True)
+        row = connection.execute(text(f"""
+            INSERT INTO services (store_id, name, description, cover, price_cents, duration_minutes, active)
+            VALUES (:store, :name, :description, :cover, :price_cents, :duration_minutes, :active)
+            RETURNING {SERVICE_COLUMNS}
+        """), {"store": store_id, **body.model_dump()}).mappings().one()
+        return dict(row)
+
+
+@router.put(MANAGE + "/services/{service_id}")
+def update_service(store_id: UUID, service_id: UUID, body: ServiceInput,
+                   session: Session = Depends(current_session)) -> dict:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id, owner_only=True)
+        row = connection.execute(text(f"""
+            UPDATE services SET name = :name, description = :description, cover = :cover,
+                price_cents = :price_cents, duration_minutes = :duration_minutes, active = :active
+            WHERE store_id = :store AND id = :id RETURNING {SERVICE_COLUMNS}
+        """), {"store": store_id, "id": service_id, **body.model_dump()}).mappings().one_or_none()
+        if row is None:
+            raise HTTPException(404, "门店项目不存在。")
+        return dict(row)
+
+
+@router.get(MANAGE + "/slots")
+def managed_slots(store_id: UUID, first: date, last: date,
+                  session: Session = Depends(current_session)) -> list[dict]:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id)
+        store = connection.execute(text("SELECT id, timezone FROM stores WHERE id = :store"),
+                                   {"store": store_id}).mappings().one()
+        return slot_rows(connection, store, first, last)
+
+
+@router.post(MANAGE + "/slots", status_code=201)
+def create_slots(store_id: UUID, body: SlotBatch, session: Session = Depends(current_session)) -> dict:
+    if body.starts_at.tzinfo is not None or body.ends_at.tzinfo is not None or body.ends_at <= body.starts_at:
+        raise HTTPException(422, "请输入同一天内的门店起止时间。")
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id, owner_only=True)
+        timezone = connection.scalar(text("SELECT timezone FROM stores WHERE id = :store FOR UPDATE"),
+                                     {"store": store_id})
+        zone = ZoneInfo(timezone)
+        now = connection.scalar(text("SELECT clock_timestamp()"))
+        created = []
+        for day in sorted(set(body.dates)):
+            start = datetime.combine(day, body.starts_at, zone)
+            end = datetime.combine(day, body.ends_at, zone)
+            if start <= now:
+                raise HTTPException(422, "只能开放尚未开始的时段。")
+            params = {"store": store_id, "start": start, "end": end, "capacity": body.capacity}
+            if connection.scalar(text("""
+                SELECT 1 FROM store_slots WHERE store_id = :store AND starts_at < :end AND ends_at > :start LIMIT 1
+            """), params):
+                raise HTTPException(409, f"{day.isoformat()} 的时段与现有设置重叠。")
+            created.append(connection.scalar(text("""
+                INSERT INTO store_slots (store_id, starts_at, ends_at, capacity)
+                VALUES (:store, :start, :end, :capacity) RETURNING id
+            """), params))
+        return {"ids": created}
+
+
+@router.put(MANAGE + "/slots/{slot_id}")
+def update_slot(store_id: UUID, slot_id: UUID, body: SlotUpdate,
+                session: Session = Depends(current_session)) -> dict:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id, owner_only=True)
+        params = {"store": store_id, "id": slot_id, **body.model_dump()}
+        slot = connection.execute(text("""
+            SELECT id, starts_at > clock_timestamp() AS upcoming FROM store_slots
+            WHERE store_id = :store AND id = :id FOR UPDATE
+        """), params).mappings().one_or_none()
+        if slot is None:
+            raise HTTPException(404, "门店时段不存在。")
+        if not slot["upcoming"]:
+            raise HTTPException(409, "该时段已开始。")
+        booked = connection.scalar(text("""
+            SELECT count(*) FROM bookings WHERE slot_id = :id AND status <> 'cancelled'
+        """), params)
+        if body.capacity < booked:
+            raise HTTPException(409, "接待上限不能低于已有预约数。")
+        connection.execute(text("""
+            UPDATE store_slots SET capacity = :capacity, is_open = :is_open WHERE id = :id
+        """), params)
+        return {"id": slot_id, **body.model_dump()}
