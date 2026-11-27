@@ -7,6 +7,7 @@ from app.auth import router as auth_router
 from app.access import router as access_router
 from app.bookings import router as bookings_router
 from app.catalog import router as catalog_router
+from app.manager_login import router as manager_login_router
 
 
 class HealthResponse(BaseModel):
@@ -18,6 +19,7 @@ app.include_router(auth_router)
 app.include_router(access_router)
 app.include_router(catalog_router)
 app.include_router(bookings_router)
+app.include_router(manager_login_router)
 
 
 @app.get("/api/health", tags=["system"])

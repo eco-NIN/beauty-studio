@@ -32,6 +32,7 @@ class AuthTests(unittest.TestCase):
                 "DELETE FROM login_identities WHERE namespace = :namespace RETURNING user_id"
             ), {"namespace": self.namespace}).scalars().all()
             for user in users:
+                connection.execute(text("DELETE FROM manager_logins WHERE approved_user_id = :id"), {"id": user})
                 connection.execute(text("DELETE FROM booking_requests WHERE user_id = :id"), {"id": user})
                 connection.execute(text("DELETE FROM sessions WHERE user_id = :id"), {"id": user})
                 connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user})
@@ -53,6 +54,28 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/logout", headers=self.headers(first)).status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(first)).status_code, 401)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(second)).status_code, 200)
+
+    def test_manager_login_requires_approval_and_originating_browser_key(self) -> None:
+        owner, customer = self.login("owner"), self.login("customer")
+        self.create_store(owner["profile"]["id"])
+        browser = TestClient(app, base_url="https://testserver")
+        url = "/api/auth/manager"
+        challenge = browser.post(url + "/start").json()
+        approval = {"code": challenge["code"]}
+        exchange = {"browser_key": challenge["browser_key"]}
+        self.assertEqual(browser.post(url + "/exchange", json=exchange).json(), {"status": "pending"})
+        self.assertEqual(self.client.post(url + "/approve", json=approval, headers=self.headers(customer)).status_code, 403)
+        self.assertEqual(self.client.post(url + "/approve", json=approval, headers=self.headers(owner)).status_code, 204)
+        self.assertEqual(self.client.post(url + "/approve", json=approval, headers=self.headers(owner)).status_code, 409)
+        self.assertEqual(browser.post(url + "/exchange", json={"browser_key": "x" * 43}).status_code, 410)
+        result = browser.post(url + "/exchange", json=exchange)
+        self.assertEqual(result.json()["status"], "signed_in")
+        self.assertIn("HttpOnly", result.headers["set-cookie"])
+        self.assertIn("Secure", result.headers["set-cookie"])
+        self.assertEqual(browser.get("/api/auth/me").json()["id"], owner["profile"]["id"])
+        self.assertEqual(browser.post(url + "/exchange", json=exchange).status_code, 410)
+        self.assertEqual(browser.post("/api/auth/logout").status_code, 204)
+        self.assertEqual(browser.get("/api/auth/me").status_code, 401)
 
     def test_only_owner_grants_and_revokes_store_roles(self) -> None:
         manager, customer = self.login("owner"), self.login("customer")
