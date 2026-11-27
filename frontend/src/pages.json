@@ -1,15 +1,36 @@
 {
   "pages": [
-    {
-      "path": "pages/index/index",
-      "style": {
-        "navigationBarTitleText": "美容馆"
-      }
-    }
+    { "path": "pages/index/index" },
+    { "path": "pages/appointments/index" },
+    { "path": "pages/orders/index" },
+    { "path": "pages/profile/index" },
+    { "path": "pages/catalog/index", "style": { "navigationBarTitleText": "护理项目" } },
+    { "path": "pages/service-detail/index" },
+    { "path": "pages/advisors/index" },
+    { "path": "pages/schedule/index" },
+    { "path": "pages/confirm/index" },
+    { "path": "pages/order-detail/index" },
+    { "path": "pages/login/index" },
+    { "path": "pages/support/index" },
+    { "path": "pages/diagnostics/index", "style": { "navigationBarTitleText": "开发检查" } }
   ],
+  "tabBar": {
+    "color": "#776966",
+    "selectedColor": "#875a32",
+    "backgroundColor": "#fffdfb",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页", "iconPath": "static/v3/tabs/home.png", "selectedIconPath": "static/v3/tabs/home-selected.png" },
+      { "pagePath": "pages/appointments/index", "text": "预约", "iconPath": "static/v3/tabs/schedule.png", "selectedIconPath": "static/v3/tabs/schedule-selected.png" },
+      { "pagePath": "pages/orders/index", "text": "订单", "iconPath": "static/v3/tabs/orders.png", "selectedIconPath": "static/v3/tabs/orders-selected.png" },
+      { "pagePath": "pages/profile/index", "text": "我的", "iconPath": "static/v3/tabs/profile.png", "selectedIconPath": "static/v3/tabs/profile-selected.png" }
+    ]
+  },
   "globalStyle": {
-    "navigationBarBackgroundColor": "#f9f6f1",
+    "navigationStyle": "default",
+    "navigationBarTitleText": "",
+    "navigationBarBackgroundColor": "#fcf6f2",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f9f6f1"
+    "backgroundColor": "#fcf6f2"
   }
 }

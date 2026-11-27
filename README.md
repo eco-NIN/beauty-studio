@@ -1,6 +1,6 @@
-# 美容馆预约管理
+# 悦颜美学 · 美容馆小程序 V3
 
-面向单店试用的微信小程序。顾客通过小程序预约，店员和店主处理门店预约。当前是工程起点：小程序首页请求 FastAPI，显示连接结果。
+基于 V3 分层设计的微信小程序前端演示。实施范围、里程碑与验收记录见 [执行计划](docs/EXECUTION_PLAN.md)，图片来源见 [素材登记](docs/V3_ASSETS.md)。
 
 前端使用 uni-app、Vue 3 和 TypeScript，以微信小程序为首发目标。FastAPI 负责业务接口。后续网页和 App 可以复用前端组件以及同一套账号和业务 API。
 
@@ -26,9 +26,18 @@ npm ci
 npm run dev:mp-weixin
 ```
 
-在微信开发者工具中导入编译目录 `frontend/dist/dev/mp-weixin`。本地联调用测试号即可。若模拟器阻止本地 HTTP 请求，在开发者工具的本地设置中临时关闭合法域名校验，然后重新编译。首页应显示「连接成功」。停止后端后，点击「重新检查」应显示「连接失败」。
+在微信开发者工具中导入 `frontend/dist/dev/mp-weixin`。四个入口是「首页」「预约」「订单」「我的」。
+
+- 从首页点项目图进详情，或点「预约」直接预选项目。预约 Tab 可查看美容顾问并从对应技师进入预约。
+- 到店页选择项目、日期和时段，确认后按提示进入演示登录。返回保留已选内容；成功页的「查看我的预约」回到预约列表。
+- 在「我的」进入全部订单或筛选状态；订单详情可再次预约。演示订单和预约分开存储，切换角色时记录按身份隔离。
+- 首页底部「开发检查」能设置空数据、下一次请求失败、时段约满与提交冲突。连接检查仍调用 FastAPI。
+
+普通发布构建默认关闭演示。需要明确标记的演示包时，在构建命令前设置 `VITE_ENABLE_DEMO=true`。真实登录、支付和预约接口留到后端阶段。
 
 本地开发默认访问 `http://127.0.0.1:8000`。若要修改地址，将 `frontend/.env.development.example` 复制为 `frontend/.env.development.local`，修改 `VITE_API_BASE_URL` 后重启前端构建。开发者工具中的 `127.0.0.1` 指向电脑，手机真机需要能访问后端的地址。发布构建时通过 `VITE_API_BASE_URL` 提供已配置为小程序合法请求域名的 HTTPS 后端地址。
+
+V3 使用粉白、香槟金和深棕文字。首页可调整模块顺序、显隐和内容，结构见 `frontend/src/services/home-layout.ts`。普通用户的布局编辑器留到后续。
 
 ## 本地 PostgreSQL
 
@@ -50,6 +59,8 @@ uv run --locked python -m unittest discover -s tests -v
 # 在 frontend/ 下运行
 npm run type-check
 npm run build:mp-weixin
+# 开发与普通发布产物都生成后执行
+node scripts/verify-v3.cjs
 ```
 
-GitHub Actions 在 PR 和 `main` 推送时运行这些检查。正式构建输出到 `frontend/dist/build/mp-weixin`。Git 仓库保存源代码和依赖锁文件，构建目录和本地配置由 `.gitignore` 排除。
+GitHub Actions 在 PR 和 `main` 推送时运行后端测试、前端类型检查和微信构建。V3 演示检查当前在本地运行。正式构建输出到 `frontend/dist/build/mp-weixin`。Git 仓库保存源代码和依赖锁文件，构建目录和本地配置由 `.gitignore` 排除。
