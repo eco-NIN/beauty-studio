@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onShow } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
-import PageIntro from '../../components/PageIntro.vue'
+import { ref } from 'vue'
 import RoleBadge from '../../components/RoleBadge.vue'
 import UiButton from '../../components/UiButton.vue'
 import { type Profile, demoEnabled, getProfile, signOut } from '../../services/booking'
@@ -9,7 +9,6 @@ import { type OrderStatus, filterOrderRecords, listOrderRecords, openOrders, ord
 
 const profile = ref<Profile | null>(null)
 const upcoming = ref<number | null>(null)
-const initials = computed(() => profile.value?.name.slice(-2) ?? '悦颜')
 const artwork = '/static/v3/'
 const serviceLinks = [
   { id: 'ai', name: '我的顾问', tag: 'AI', description: '美容护理问题', portrait: 'consultant.png' },
@@ -58,19 +57,15 @@ onShow(async () => {
 <template>
   <view class="ui-page ui-stack profile">
     <image class="profile-background" :src="artwork + 'profile-floral.jpg'" mode="aspectFill" aria-hidden="true" />
+    <PageTop />
     <view class="ui-stack profile-content">
-      <PageIntro title="我的" subtitle="遇见更美的自己" />
-      <view v-if="profile" class="ui-surface profile-account">
-        <view class="profile-avatar" aria-hidden="true">{{ initials }}</view>
-        <view class="profile-account__text">
-          <text class="ui-section-title">{{ profile.name }}</text>
-          <RoleBadge :role="profile.role" />
-        </view>
+      <view v-if="profile" class="profile-account">
+        <text class="profile-account__name">{{ profile.name }}</text>
+        <RoleBadge :role="profile.role" />
       </view>
-      <view v-else class="ui-surface ui-stack">
-        <text class="ui-section-title auth-title">登录悦颜美学</text>
-        <UiButton :disabled="!demoEnabled" @press="openLogin">{{ demoEnabled ? '微信登录' : '微信登录暂未开放' }}</UiButton>
-      </view>
+      <button v-else class="ui-link profile-account__login" :disabled="!demoEnabled" @tap="openLogin">
+        {{ demoEnabled ? '登录账号 ›' : '登录暂未开放' }}
+      </button>
 
       <view class="member">
         <image :src="artwork + 'member-ribbon.png'" class="member__asset" mode="aspectFit" aria-hidden="true" />
@@ -141,10 +136,10 @@ onShow(async () => {
 .profile { position: relative; min-height: 100vh; }
 .profile-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: .86; }
 .profile-content { position: relative; }
-.profile-account { display: flex; align-items: center; gap: var(--space-3); }
-.profile-avatar { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; color: var(--color-brand); background: var(--color-selection); }
-.profile-account__text { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.profile-account__text .ui-section-title, .auth-title, .inline-title { margin: 0; }
+.profile-account { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-2); }
+.profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 650; }
+.profile-account__login { align-self: flex-start; }
+.inline-title { margin: 0; }
 .member { position: relative; min-height: 154px; }
 .member__asset { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
 .member__content { position: relative; padding: 31px 24px 15px; }

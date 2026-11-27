@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import LoadState from '../../components/LoadState.vue'
@@ -20,6 +21,7 @@ onLoad(refresh)
 
 <template>
   <view class="ui-page ui-stack">
+    <PageTop back />
     <PageIntro title="美容顾问" subtitle="了解技师与擅长方向" />
     <view class="advisor-filters">
       <button v-for="filter in categories" :key="filter" class="ui-choice"

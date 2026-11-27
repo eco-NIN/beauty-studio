@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import BookingCard from '../../components/BookingCard.vue'
@@ -66,6 +67,7 @@ onShow(() => {
 
 <template>
   <view class="ui-page ui-stack">
+    <PageTop back />
     <PageIntro title="我的订单" subtitle="美丽，如期而至" />
     <view class="order-filters">
       <button v-for="item in orderFilters" :key="item" class="order-filter"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import StatusPanel from '../../components/StatusPanel.vue'
@@ -53,7 +54,8 @@ onLoad(refresh)
 </script>
 
 <template>
-  <view class="ui-page">
+  <view class="ui-page ui-stack">
+    <PageTop back />
     <StatusPanel :title="title" :description="detail" :tone="result">
       <view class="diagnostics-action">
         <UiButton :loading="checking" @press="refresh">

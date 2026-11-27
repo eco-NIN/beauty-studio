@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { computed } from 'vue'
 import BookingCard from '../../components/BookingCard.vue'
 import PageIntro from '../../components/PageIntro.vue'
@@ -17,6 +18,7 @@ const result = computed(() => {
 
 <template>
   <view class="ui-page ui-stack">
+    <PageTop back />
     <PageIntro :title="result ? '预约成功' : '预约结果'" />
     <StatusPanel v-if="!result" title="没有可展示的预约结果" description="可以在我的订单查看已保存的记录。" />
     <BookingCard v-else :booking="result" :highlighted="true" :show-actions="false" />

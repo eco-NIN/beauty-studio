@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onShow } from '@dcloudio/uni-app'
 import HomeActivity from '../../components/HomeActivity.vue'
 import HomeBrand from '../../components/HomeBrand.vue'
@@ -33,6 +34,7 @@ onShow(refresh)
 <template>
   <view class="ui-page ui-stack home">
     <image class="home-background" src="/static/v3/home-silk.jpg" mode="aspectFill" aria-hidden="true" />
+    <PageTop />
     <!-- Static component branches keep the module registry compatible with WeChat builds. -->
     <view v-for="module in modules" :key="module.id" class="home-foreground">
       <HomeBrand v-if="module.type === 'brand'" :module="module" />

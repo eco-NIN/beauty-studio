@@ -4,7 +4,7 @@
     { "path": "pages/appointments/index" },
     { "path": "pages/orders/index" },
     { "path": "pages/profile/index" },
-    { "path": "pages/catalog/index", "style": { "navigationBarTitleText": "护理项目" } },
+    { "path": "pages/catalog/index" },
     { "path": "pages/service-detail/index" },
     { "path": "pages/advisors/index" },
     { "path": "pages/schedule/index" },
@@ -12,7 +12,7 @@
     { "path": "pages/order-detail/index" },
     { "path": "pages/login/index" },
     { "path": "pages/support/index" },
-    { "path": "pages/diagnostics/index", "style": { "navigationBarTitleText": "开发检查" } }
+    { "path": "pages/diagnostics/index" }
   ],
   "tabBar": {
     "color": "#776966",
@@ -26,9 +26,7 @@
     ]
   },
   "globalStyle": {
-    "navigationStyle": "default",
-    "navigationBarTitleText": "",
-    "navigationBarBackgroundColor": "#fcf6f2",
+    "navigationStyle": "custom",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#fcf6f2"
   }

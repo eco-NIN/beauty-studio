@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ActionBar from '../../components/ActionBar.vue'
 import LoadState from '../../components/LoadState.vue'
@@ -20,7 +21,8 @@ onLoad(query => {
 </script>
 
 <template>
-  <view class="ui-page ui-page--action">
+  <view class="ui-page ui-page--action detail-page">
+    <PageTop back :overlay="!!data && !loading && !error" />
     <LoadState :loading="loading" :error="error" :empty="!data" empty-title="此项目暂不可用" @retry="refresh">
       <view v-if="data" class="ui-stack">
         <view class="detail-hero">
@@ -58,9 +60,10 @@ onLoad(query => {
 </template>
 
 <style scoped>
+.detail-page { position: relative; }
 .detail-hero {
   position: relative; overflow: hidden; height: clamp(196px, 59vw, 300px);
-  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
+  margin: 0 calc(-1 * var(--space-4));
   background: var(--color-blush);
 }
 .detail-hero__image { width: 100%; height: 100%; }

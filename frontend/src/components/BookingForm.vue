@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import ActionBar from './ActionBar.vue'
 import LoadState from './LoadState.vue'
 import PageIntro from './PageIntro.vue'
+import PageTop from './PageTop.vue'
 import StatusPanel from './StatusPanel.vue'
 import UiButton from './UiButton.vue'
 import {
@@ -145,6 +146,7 @@ watch(() => props.activation, () => {
 <template>
   <view class="ui-page ui-page--action ui-stack booking-form">
     <image class="booking-form__background" src="/static/v3/booking-silk.jpg" mode="aspectFill" aria-hidden="true" />
+    <PageTop :back="!tabEntry" />
     <view class="booking-form__contents"><PageIntro :title="bookingId ? '调整到店预约' : '预约到店'" subtitle="BEAUTY APPOINTMENT" /></view>
     <LoadState :loading="loading" :error="error" :empty="!data.services.length" empty-title="暂无可预约项目" @retry="refresh">
       <view class="ui-stack booking-form__contents">

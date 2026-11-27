@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { ref } from 'vue'
 import HomeBrand from '../../components/HomeBrand.vue'
 import StatusPanel from '../../components/StatusPanel.vue'
@@ -27,6 +28,7 @@ async function enter() {
 
 <template>
   <view class="ui-page ui-stack">
+    <PageTop back />
     <HomeBrand :module="{ id: 'login', type: 'brand', visible: true }" />
     <view v-if="demoEnabled" class="ui-surface login-options">
       <text class="ui-section-title">演示身份</text>

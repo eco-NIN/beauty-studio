@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTop from '../../components/PageTop.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import ActionBar from '../../components/ActionBar.vue'
 import LoadState from '../../components/LoadState.vue'
@@ -22,6 +23,7 @@ onLoad(query => {
 
 <template>
   <view class="ui-page ui-page--action ui-stack">
+    <PageTop back />
     <PageIntro title="订单详情" subtitle="演示交易记录" />
     <LoadState :loading="loading" :error="error" :empty="!data" empty-title="找不到该订单" @retry="refresh">
       <view v-if="data" class="ui-surface ui-stack">
