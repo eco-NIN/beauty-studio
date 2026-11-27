@@ -80,7 +80,8 @@ def slot_rows(connection: Connection, store, first: date, last: date) -> list[di
 @router.get(STORE)
 def store_details(slug: str) -> dict:
     with get_engine().connect() as connection:
-        return dict(find_store(connection, slug))
+        store = find_store(connection, slug)
+        return {**store, "today": datetime.now(ZoneInfo(store["timezone"])).date()}
 
 
 @router.get(STORE + "/services")

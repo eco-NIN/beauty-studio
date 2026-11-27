@@ -1,10 +1,16 @@
 import os
+import socket
+import subprocess
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from pathlib import Path
+from threading import Thread
+from time import monotonic, sleep
 from unittest.mock import patch
 from uuid import uuid4
 
+import uvicorn
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -174,3 +180,34 @@ class AuthTests(unittest.TestCase):
         self.assertEqual((moved["id"], moved["slot_id"], moved["price_cents"]), (record["id"], slots[1], 29800))
         board = self.client.get(f"{manage}/bookings?first={days[0]}&last={days[1]}", headers=owner_headers)
         self.assertEqual({row["status"] for row in board.json()}, {"scheduled", "cancelled"})
+
+    @unittest.skipUnless(os.environ.get("MINI_PROGRAM_SMOKE_BUILD"), "Provide the compiled API-mode mini program.")
+    def test_compiled_mini_program_and_manager_share_booking_records(self) -> None:
+        owner = self.login("owner")
+        self.create_store(owner["profile"]["id"])
+        with get_engine().begin() as connection:
+            connection.execute(text("UPDATE stores SET slug = 'suyantang-live-smoke' WHERE id = :store"),
+                               {"store": self.store})
+
+        origin = "http://127.0.0.1:8765"
+        script = Path(__file__).resolve().parents[2] / "frontend" / "scripts" / "verify-live.cjs"
+        server = uvicorn.Server(uvicorn.Config(app, log_level="warning", access_log=False))
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            listener.bind(("127.0.0.1", 8765))
+            with patch("app.auth.verified_wechat_identity", side_effect=lambda code: (self.namespace, code)):
+                thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+                thread.start()
+                try:
+                    deadline = monotonic() + 5
+                    while not server.started and thread.is_alive() and monotonic() < deadline:
+                        sleep(0.05)
+                    self.assertTrue(server.started, "Local smoke-test server did not start.")
+                    result = subprocess.run(
+                        ["node", str(script), os.environ["MINI_PROGRAM_SMOKE_BUILD"], origin],
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    print(result.stdout.strip())
+                finally:
+                    server.should_exit = True
+                    thread.join(5)

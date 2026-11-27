@@ -1,5 +1,6 @@
 import { type Booking } from './booking'
 import { openOrdersFromBooking } from './orders'
+import { backendEnabled } from './api'
 
 export interface ScheduleOptions {
   projectId?: string
@@ -11,6 +12,13 @@ let latest: Booking | null = null
 let sequence = 0
 
 export function newRequestId() {
+  if (backendEnabled) {
+    // The server uses this client-generated value only to deduplicate retries.
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+      const digit = Math.floor(Math.random() * 16)
+      return (character === 'x' ? digit : (digit & 3) | 8).toString(16)
+    })
+  }
   sequence += 1
   return Date.now().toString(36) + '-' + sequence
 }

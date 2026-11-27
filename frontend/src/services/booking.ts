@@ -1,5 +1,6 @@
 import { type Service, type Therapist, advisors, brand, seasonalActivity, services } from './catalog'
-import { apiProfile, apiSignOut, backendEnabled } from './api'
+import { ApiError, api, apiProfile, apiSignOut, backendEnabled } from './api'
+import { bookingPath, liveServices, liveSlots, readLiveBooking, readLiveBookings, writeLiveBooking } from './live-booking'
 
 export const demoEnabled = !backendEnabled && (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true')
 export type Role = 'owner' | 'staff' | 'customer'
@@ -18,6 +19,7 @@ export interface Slot {
   label: string
   remaining: number
   therapistIds: readonly string[]
+  status?: 'available' | 'full' | 'closed'
 }
 
 export interface BookingDraft {
@@ -40,6 +42,7 @@ export interface Booking {
   storeName: string
   status: BookingStatus
   note: string
+  startsAt?: string
 }
 
 type Ledger = { bookings: Booking[]; requests: Record<string, Booking> }
@@ -138,6 +141,7 @@ export async function listActivities() {
 }
 
 export async function listServices() {
+  if (backendEnabled) return liveServices()
   if (!demoEnabled) return []
   await request()
   return scenario === 'empty' ? [] : services
@@ -204,6 +208,7 @@ function availability(date: string, service: Service | undefined, entries: Booki
 }
 
 export async function listSlots(date: string, projectId: string, editingId?: string): Promise<readonly Slot[]> {
+  if (backendEnabled) return liveSlots(date)
   if (!demoEnabled) return []
   await request()
   if (scenario === 'empty') return []
@@ -213,6 +218,10 @@ export async function listSlots(date: string, projectId: string, editingId?: str
 }
 
 export async function getBooking(id: string) {
+  if (backendEnabled) {
+    try { return await readLiveBooking(id, currentProfile().id) }
+    catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
+  }
   if (!demoEnabled) return null
   await request()
   const ownerId = getProfile()?.id
@@ -222,11 +231,23 @@ export async function getBooking(id: string) {
 export async function listMyBookings() {
   const ownerId = getProfile()?.id
   if (!ownerId) return []
+  if (backendEnabled) return readLiveBookings(ownerId)
   await request()
   return ledger().bookings.filter(booking => booking.ownerId === ownerId)
 }
 
 export async function submitBooking(draft: BookingDraft): Promise<Booking> {
+  if (backendEnabled) {
+    const { id } = currentProfile()
+    const body = { request_id: draft.requestId, slot_id: draft.slotId, note: draft.note.trim() }
+    try {
+      return await writeLiveBooking(draft.bookingId, draft.bookingId ? body : { ...body, service_id: draft.serviceId }, id)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) throw new BookingError('conflict', error.message)
+      if (error instanceof ApiError && error.status === 401) throw new BookingError('signed-out', error.message)
+      throw error
+    }
+  }
   requireDemo()
   const profile = await requestAsCurrentProfile()
   const data = ledger()
@@ -259,6 +280,10 @@ export async function submitBooking(draft: BookingDraft): Promise<Booking> {
 }
 
 export async function cancelBooking(id: string) {
+  if (backendEnabled) {
+    await api(bookingPath + '/' + encodeURIComponent(id) + '/cancel', 'POST', {}, true)
+    return
+  }
   requireDemo()
   const { id: ownerId } = await requestAsCurrentProfile()
   const data = ledger()

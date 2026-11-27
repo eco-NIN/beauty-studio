@@ -33,7 +33,7 @@ npm run dev:mp-weixin
 - 成功页的「查看我的订单」与「我的」入口打开同一列表。到店预约可改约或取消，交易订单可查看详情并再次预约。两类记录各自保存，按身份展示。
 - 首页底部「开发检查」能设置空数据、下一次请求失败、时段约满与提交冲突。连接检查仍调用 FastAPI。
 
-普通发布构建默认关闭演示。需要明确标记的演示包时，在构建命令前设置 `VITE_ENABLE_DEMO=true`。真实登录、支付和预约接口留到后端阶段。
+普通发布构建默认关闭演示。需要演示包时，在构建命令前设置 `VITE_ENABLE_DEMO=true`。门店试用包使用 `VITE_BOOKING_MODE=api`，读取真实项目、时段和本人预约。支付属于后续阶段。
 
 本地开发默认访问 `http://127.0.0.1:8000`。若要修改地址，将 `frontend/.env.development.example` 复制为 `frontend/.env.development.local`，修改 `VITE_API_BASE_URL` 后重启前端构建。开发者工具中的 `127.0.0.1` 指向电脑，手机真机需要能访问后端的地址。发布构建时通过 `VITE_API_BASE_URL` 提供已配置为小程序合法请求域名的 HTTPS 后端地址。
 
@@ -83,4 +83,14 @@ npm run build:mp-weixin
 node scripts/verify-v3.cjs
 ```
 
-GitHub Actions 在 PR 和 `main` 推送时运行后端测试、前端类型检查和微信构建。V3 演示检查当前在本地运行。正式构建输出到 `frontend/dist/build/mp-weixin`。Git 仓库保存源代码和依赖锁文件，构建目录和本地配置由 `.gitignore` 排除。
+GitHub Actions 在 PR 和 `main` 推送时运行后端测试、前端类型检查和微信构建，并把 API 模式的小程序构建产物连到 PostgreSQL 验证双端预约。测试仅模拟微信上游身份响应。V3 演示检查在本地运行。正式构建输出到 `frontend/dist/build/mp-weixin`。Git 仓库保存源代码和依赖锁文件，构建目录和本地配置由 `.gitignore` 排除。
+
+本地复现双端预约检查时，先启动 PostgreSQL 并执行迁移，再从仓库根目录运行：
+
+```sh
+export SMOKE_BUILD_DIR="${TMPDIR:-/tmp}/suyantang-wechat-live-smoke"
+(cd frontend && VITE_BOOKING_MODE=api VITE_API_BASE_URL=http://127.0.0.1:8765 VITE_STORE_SLUG=suyantang-live-smoke UNI_OUTPUT_DIR="$SMOKE_BUILD_DIR" npm run build:mp-weixin)
+(cd backend && MINI_PROGRAM_SMOKE_BUILD="$SMOKE_BUILD_DIR" uv run --locked python -m unittest discover -s tests -v)
+```
+
+后端检查使用前文配置的 `DATABASE_URL`，在本机启动临时 HTTP 服务。测试结束后清理测试门店及对应记录。

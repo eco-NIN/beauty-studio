@@ -9,9 +9,10 @@ import { listActivities, listServices } from '../../services/booking'
 import { type Activity, type Service } from '../../services/catalog'
 import { resolveHomeLayout } from '../../services/home-layout'
 import { useLoad } from '../../services/use-load'
+import { backendEnabled } from '../../services/api'
 
-const modules = resolveHomeLayout()
-const dev = import.meta.env.DEV
+const modules = resolveHomeLayout().filter(module => !backendEnabled || module.type !== 'activity')
+const dev = import.meta.env.DEV && !backendEnabled
 const { data, loading, error, load } = useLoad<{ activities: readonly Activity[]; services: readonly Service[] }>({
   activities: [], services: [],
 })

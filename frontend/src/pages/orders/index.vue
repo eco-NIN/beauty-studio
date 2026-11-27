@@ -20,7 +20,11 @@ const busy = ref('')
 const highlightedId = ref('')
 const { data, loading, error, load } = useLoad<readonly OrderRecord[]>([])
 const visible = computed(() => filterOrderRecords(data.value, filter.value))
-function refresh() { return load(listOrderRecords) }
+const filters = backendEnabled ? orderFilters.filter(item => item !== '待评价' && item !== '退款售后') : orderFilters
+async function refresh() {
+  await load(listOrderRecords)
+  signedIn.value = !!getProfile()
+}
 function details(id: string) { uni.navigateTo({ url: '/pages/order-detail/index?id=' + encodeURIComponent(id) }) }
 function reserve(projectId: string) { openSchedule({ projectId }) }
 function login() { uni.navigateTo({ url: '/pages/login/index' }) }
@@ -48,6 +52,7 @@ async function cancel(booking: Booking) {
       await refresh()
     }
   } catch (cause) {
+    signedIn.value = !!getProfile()
     uni.showToast({ title: cause instanceof Error ? cause.message : '取消失败，请重试。', icon: 'none' })
   } finally {
     busy.value = ''
@@ -55,7 +60,8 @@ async function cancel(booking: Booking) {
 }
 
 onLoad(query => {
-  filter.value = parseOrderFilter(query?.filter)
+  const requested = parseOrderFilter(query?.filter)
+  filter.value = filters.some(item => item === requested) ? requested : '全部'
 })
 onShow(() => {
   const profile = getProfile()
@@ -71,7 +77,7 @@ onShow(() => {
     <PageTop back />
     <PageIntro title="我的订单" subtitle="美丽，如期而至" />
     <view class="order-filters">
-      <button v-for="item in orderFilters" :key="item" class="order-filter"
+      <button v-for="item in filters" :key="item" class="order-filter"
         :class="{ 'order-filter--active': filter === item }" @tap="filter = item">{{ item }}</button>
     </view>
     <view v-if="!signedIn" class="ui-stack">

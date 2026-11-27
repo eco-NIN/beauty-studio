@@ -31,9 +31,24 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build:mp-weixin
+        working-directory: frontend
+        env:
+          VITE_BOOKING_MODE: api
+          VITE_API_BASE_URL: http://127.0.0.1:8765
+          VITE_STORE_SLUG: suyantang-live-smoke
       - run: uv sync --locked
       - run: uv run --locked alembic upgrade head
       - run: uv run --locked python -m unittest discover -s tests -v
+        env:
+          MINI_PROGRAM_SMOKE_BUILD: ${{ github.workspace }}/frontend/dist/build/mp-weixin
 
   wechat:
     runs-on: ubuntu-latest

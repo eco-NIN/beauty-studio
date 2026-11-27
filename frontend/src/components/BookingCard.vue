@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { type Booking, formatBookingDate } from '../services/booking'
-import { formatStoreName } from '../services/catalog'
+import { brand, formatStoreName } from '../services/catalog'
 import UiButton from './UiButton.vue'
 
-withDefaults(defineProps<{ booking: Booking; highlighted?: boolean; busy?: boolean; locked?: boolean; showActions?: boolean }>(), {
+const props = withDefaults(defineProps<{ booking: Booking; highlighted?: boolean; busy?: boolean; locked?: boolean; showActions?: boolean }>(), {
   showActions: true,
 })
 const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 'cancel'): void }>()
+const canUpdate = computed(() => props.booking.status === '待服务'
+  && (!props.booking.startsAt || Date.parse(props.booking.startsAt) > Date.now()))
+const canNavigate = computed(() => props.booking.status === '待服务'
+  && (!props.booking.startsAt || !!brand.location))
 </script>
 
 <template>
@@ -25,10 +30,10 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
         <text class="ui-caption">{{ formatStoreName(booking.storeName) }} · {{ booking.therapist.name }}</text>
       </view>
     </view>
-    <view v-if="showActions && booking.status === '待服务'" class="booking-card__actions">
-      <UiButton variant="secondary" :disabled="locked" @press="emit('edit')">改约</UiButton>
-      <UiButton variant="secondary" :disabled="locked" @press="emit('map')">导航</UiButton>
-      <UiButton variant="secondary" :disabled="locked" :loading="busy" @press="emit('cancel')">取消</UiButton>
+    <view v-if="showActions && (canUpdate || canNavigate)" class="booking-card__actions" :class="{ 'booking-card__actions--two': !canNavigate }">
+      <UiButton v-if="canUpdate" variant="secondary" :disabled="locked" @press="emit('edit')">改约</UiButton>
+      <UiButton v-if="canNavigate" variant="secondary" :disabled="locked" @press="emit('map')">导航</UiButton>
+      <UiButton v-if="canUpdate" variant="secondary" :disabled="locked" :loading="busy" @press="emit('cancel')">取消</UiButton>
     </view>
   </view>
 </template>
@@ -42,4 +47,5 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
 .booking-card__image { width: 54px; height: 54px; border-radius: 8px; flex-shrink: 0; }
 .booking-card__service { display: block; font-family: var(--font-brand); font-weight: 650; font-size: 17px; }
 .booking-card__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.booking-card__actions--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>

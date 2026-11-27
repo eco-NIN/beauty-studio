@@ -12,6 +12,8 @@ import {
 import { type ScheduleOptions, finishBooking, newRequestId } from '../services/booking-session'
 import { type Service, type Therapist, formatPrice } from '../services/catalog'
 import { useLoad } from '../services/use-load'
+import { backendEnabled } from '../services/api'
+import { liveToday, liveWeek, liveWeekOffset } from '../services/live-booking'
 
 const props = defineProps<{ options?: ScheduleOptions; tabEntry?: boolean; activation: number }>()
 const emit = defineEmits<{ (event: 'completed'): void }>()
@@ -19,9 +21,12 @@ const emit = defineEmits<{ (event: 'completed'): void }>()
 const dates = getDateOptions()
 const weeks = getBookingWeeks()
 const week = ref(0)
-const date = ref(dates[0].id)
+const storeToday = ref('')
+const date = ref(backendEnabled ? '' : dates[0].id)
+const visibleDays = computed(() => backendEnabled && storeToday.value ? liveWeek(storeToday.value, week.value) : weeks[week.value])
 const projectId = ref(props.options?.projectId ?? '')
-const therapistId = ref(props.options?.therapistId ?? '')
+const therapistId = ref(backendEnabled ? '' : props.options?.therapistId ?? '')
+const originalSlotId = ref('')
 const slotId = ref('')
 const note = ref('')
 const noteExpanded = ref(false)
@@ -30,6 +35,7 @@ const submitting = ref(false)
 const submissionError = ref('')
 const bookingId = props.options?.bookingId
 let requestId = newRequestId()
+let submittedSelection = ''
 
 const { data, loading, error, load } = useLoad<{ services: readonly Service[]; therapists: readonly Therapist[] }>({
   services: [], therapists: [],
@@ -41,12 +47,20 @@ const matchingTherapists = computed(() => data.value.therapists.filter(item =>
   (!project.value || item.projects.includes(project.value.id))
   && (!selectedSlot.value || selectedSlot.value.therapistIds.includes(item.id)),
 ))
-const ready = computed(() => !!project.value && !!selectedSlot.value?.remaining
-  && matchingTherapists.value.length > 0 && (!therapistId.value || matchingTherapists.value.some(item => item.id === therapistId.value))
+const ready = computed(() => !!project.value && !!selectedSlot.value && usable(selectedSlot.value)
+  && (backendEnabled || (matchingTherapists.value.length > 0 && (!therapistId.value || matchingTherapists.value.some(item => item.id === therapistId.value))))
   && !slotsLoading.value && !slotsError.value)
 
 function usable(slot: Slot) {
+  if (backendEnabled) return slot.id === originalSlotId.value || slot.status === 'available'
   return !!slot.remaining && (therapistId.value ? slot.therapistIds.includes(therapistId.value) : !!slot.therapistIds.length)
+}
+
+function slotCaption(slot: Slot) {
+  if (backendEnabled && slot.id === originalSlotId.value) return '当前预约'
+  if (slot.status === 'closed') return '不可约'
+  if (!slot.remaining) return '已满'
+  return usable(slot) ? '余 ' + slot.remaining + ' 位' : '不可约'
 }
 
 async function refreshSlots() {
@@ -54,26 +68,43 @@ async function refreshSlots() {
   const requestedProject = projectId.value
   await loadSlots(() => listSlots(requestedDate, requestedProject, bookingId))
   if (date.value !== requestedDate || projectId.value !== requestedProject || slotsLoading.value || slotsError.value) return
-  if (selectedSlot.value && !usable(selectedSlot.value)) slotId.value = ''
+  if (slotId.value && (!selectedSlot.value || !usable(selectedSlot.value))) slotId.value = ''
 }
 
 async function refresh() {
   await load(async () => {
-    const [services, therapists, booking] = await Promise.all([
+    const [services, therapists, booking, today] = await Promise.all([
       listServices(), listTherapists(), bookingId ? getBooking(bookingId) : Promise.resolve(null),
+      backendEnabled ? liveToday() : Promise.resolve(''),
     ])
+    storeToday.value = today
+    if (!date.value) date.value = today
     if (bookingId && booking?.status !== '待服务') throw new Error('此预约已无法改约。')
+    if (booking?.startsAt && Date.parse(booking.startsAt) <= Date.now()) throw new Error('时段已开始，请联系门店。')
     if (booking) {
       date.value = booking.date
-      week.value = Math.max(0, weeks.findIndex(days => days.some(day => day.id === booking.date)))
+      week.value = backendEnabled ? liveWeekOffset(today, booking.date)
+        : Math.max(0, weeks.findIndex(days => days.some(day => day.id === booking.date)))
       projectId.value = booking.service.id
       therapistId.value = booking.therapist.id
       slotId.value = booking.slot.id
+      if (backendEnabled) originalSlotId.value = booking.slot.id
       note.value = booking.note
+      if (backendEnabled) return { services: [booking.service], therapists }
     }
+    if (backendEnabled && !services.some(item => item.id === projectId.value)) projectId.value = ''
     return { services, therapists }
   })
   if (!error.value && data.value.services.length) await refreshSlots()
+}
+
+function changeWeek(offset: number) {
+  if (!backendEnabled) { week.value = week.value === 0 ? 1 : 0; return }
+  week.value = Math.max(0, week.value + offset)
+  if (!visibleDays.value.some(day => day.id === date.value)) {
+    const day = visibleDays.value.find(item => item.available)
+    if (day) changeDate(day.id)
+  }
 }
 
 function changeDate(id: string) {
@@ -108,6 +139,11 @@ async function submit() {
   }
   submitting.value = true
   submissionError.value = ''
+  if (backendEnabled) {
+    const selection = JSON.stringify([projectId.value, date.value, slotId.value, note.value.trim()])
+    if (submittedSelection && submittedSelection !== selection) requestId = newRequestId()
+    submittedSelection = selection
+  }
   try {
     const booking = await submitBooking({
       requestId, bookingId, serviceId: projectId.value, date: date.value, slotId: slotId.value,
@@ -115,7 +151,7 @@ async function submit() {
     })
     finishBooking(booking)
     if (props.tabEntry) {
-      date.value = dates[0].id
+      date.value = backendEnabled ? storeToday.value : dates[0].id
       week.value = 0
       projectId.value = ''
       therapistId.value = ''
@@ -123,6 +159,7 @@ async function submit() {
       note.value = ''
       noteExpanded.value = false
       requestId = newRequestId()
+      submittedSelection = ''
     }
     emit('completed')
   } catch (cause) {
@@ -131,6 +168,8 @@ async function submit() {
     if (cause instanceof BookingError && cause.code === 'conflict') {
       requestId = newRequestId()
       await refreshSlots()
+    } else if (cause instanceof BookingError && cause.code === 'signed-out') {
+      uni.navigateTo({ url: '/pages/login/index' })
     }
   } finally {
     submitting.value = false
@@ -157,31 +196,35 @@ watch(() => props.activation, () => {
         <view class="booking-panel booking-calendar">
           <view class="ui-row section-head">
             <text class="ui-section-title">选择日期</text>
-            <button class="ui-link week-link" :disabled="submitting" @tap="week = week === 0 ? 1 : 0">{{ week === 0 ? '下一周 ›' : '‹ 上一周' }}</button>
+            <view v-if="backendEnabled" class="ui-row">
+              <button class="ui-link week-link" :disabled="submitting || !week" @tap="changeWeek(-1)">‹ 上一周</button>
+              <button class="ui-link week-link" :disabled="submitting" @tap="changeWeek(1)">下一周 ›</button>
+            </view>
+            <button v-else class="ui-link week-link" :disabled="submitting" @tap="changeWeek(1)">{{ week === 0 ? '下一周 ›' : '‹ 上一周' }}</button>
           </view>
           <view class="date-strip">
-            <button v-for="day in weeks[week]" :key="day.id" class="ui-choice date-choice" :disabled="submitting || !day.available"
+            <button v-for="day in visibleDays" :key="day.id" class="ui-choice date-choice" :disabled="submitting || !day.available"
               :class="{ 'ui-choice--selected': day.id === date }"
-              :aria-label="day.weekday + '，' + day.label + '，农历十月' + day.lunar + (day.id === date ? '，已选' : '')"
+              :aria-label="day.weekday + '，' + day.label + (day.lunar ? '，农历十月' + day.lunar : '') + (day.id === date ? '，已选' : '')"
               @tap="changeDate(day.id)">
-              <text>{{ day.weekday }}</text><text class="choice-caption">{{ day.label }}</text><text class="choice-caption lunar">{{ day.lunar }}</text>
+              <text>{{ day.weekday }}</text><text class="choice-caption">{{ day.label }}</text><text v-if="day.lunar" class="choice-caption lunar">{{ day.lunar }}</text>
             </button>
           </view>
         </view>
         <view class="booking-panel">
-          <view class="ui-row section-head"><text class="ui-section-title">选择时段</text></view>
+          <view class="ui-row section-head"><text class="ui-section-title">{{ backendEnabled ? '选择到店时段' : '选择时段' }}</text></view>
           <LoadState :loading="slotsLoading" :error="slotsError" :empty="!slots.length" empty-title="当天暂无可约时段" @retry="refreshSlots">
             <view class="slot-grid">
               <button v-for="slot in slots" :key="slot.id" class="ui-choice slot-choice" :disabled="submitting || !usable(slot)"
                 :class="{ 'ui-choice--selected': slot.id === slotId }" :aria-pressed="slot.id === slotId" @tap="chooseSlot(slot.id)">
                 <text class="slot-choice__time">{{ slot.label }}</text>
-                <text class="slot-choice__availability" :class="{ 'slot-choice__availability--unavailable': !usable(slot) }">{{ !slot.remaining ? '已满' : !usable(slot) ? '不可约' : '余 ' + slot.remaining + ' 位' }}</text>
+                <text class="slot-choice__availability" :class="{ 'slot-choice__availability--unavailable': !usable(slot) }">{{ slotCaption(slot) }}</text>
               </button>
             </view>
           </LoadState>
         </view>
         <view class="booking-panel">
-          <view class="ui-row section-head"><text class="ui-section-title">选择项目</text><text v-if="project" class="ui-caption">可更换</text></view>
+          <view class="ui-row section-head"><text class="ui-section-title">{{ backendEnabled && bookingId ? '原预约项目' : '选择项目' }}</text><text v-if="project && (!backendEnabled || !bookingId)" class="ui-caption">可更换</text></view>
           <view class="project-list">
             <button v-for="item in data.services" :key="item.id" class="ui-choice project-choice" :disabled="submitting"
               :class="{ 'ui-choice--selected': item.id === projectId }" :aria-pressed="item.id === projectId" @tap="changeProject(item.id)">
@@ -192,7 +235,11 @@ watch(() => props.activation, () => {
             </button>
           </view>
         </view>
-        <view class="booking-panel">
+        <view v-if="backendEnabled" class="booking-panel">
+          <view class="ui-row section-head"><text class="ui-section-title">技师</text></view>
+          <text class="ui-caption">门店安排</text>
+        </view>
+        <view v-else class="booking-panel">
           <view class="ui-row section-head">
             <text class="ui-section-title">选择技师</text>
             <button class="ui-link" :disabled="submitting" @tap="advisors">美容顾问 ›</button>

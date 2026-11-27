@@ -1,0 +1,87 @@
+import { api, storePath } from './api'
+import type { Booking, BookingStatus, Slot } from './booking'
+import type { Service } from './catalog'
+
+type ServiceRow = { id: string; name: string; description: string; cover: string; price_cents: number; duration_minutes: number }
+type SlotRow = { id: string; starts_at: string; ends_at: string; remaining: number; status: 'available' | 'full' | 'closed' }
+type BookingRow = {
+  id: string; service_id: string; service_name: string; price_cents: number; duration_minutes: number;
+  slot_id: string; starts_at: string; ends_at: string; status: 'scheduled' | 'completed' | 'cancelled';
+  store_name: string; note: string;
+}
+const statuses: Record<BookingRow['status'], BookingStatus> = {
+  scheduled: '待服务', completed: '已完成', cancelled: '已取消',
+}
+const fallbackCover = '/static/v3/booking-silk.jpg'
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+function windowLabel(start: string, end: string) {
+  return start.slice(11, 16) + '–' + end.slice(11, 16)
+}
+
+export async function liveServices(): Promise<Service[]> {
+  const rows = await api<ServiceRow[]>(storePath + '/services')
+  return rows.map(row => ({
+    id: row.id, name: row.name, summary: row.description, priceCents: row.price_cents,
+    durationMinutes: row.duration_minutes, cover: row.cover || fallbackCover, steps: [],
+  }))
+}
+
+export async function liveSlots(day: string): Promise<Slot[]> {
+  if (!day) return []
+  const rows = await api<SlotRow[]>(storePath + '/slots?first=' + encodeURIComponent(day) + '&last=' + encodeURIComponent(day))
+  return rows.map(row => ({
+    id: row.id, label: windowLabel(row.starts_at, row.ends_at), remaining: row.remaining,
+    status: row.status, therapistIds: [],
+  }))
+}
+
+export function liveToday() {
+  return api<{ today: string }>(storePath).then(store => store.today)
+}
+
+const dayMs = 86_400_000
+
+export function liveWeek(today: string, offset: number) {
+  const first = new Date(today + 'T00:00:00Z')
+  const monday = first.getTime() - (first.getUTCDay() + 6) % 7 * dayMs
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(monday + (offset * 7 + index) * dayMs)
+    const id = date.toISOString().slice(0, 10)
+    return { id, weekday: '周' + weekdays[date.getUTCDay()], label: (date.getUTCMonth() + 1) + '/' + date.getUTCDate(),
+      available: id >= today, lunar: '' }
+  })
+}
+
+export function liveWeekOffset(today: string, appointmentDay: string) {
+  const monday = Date.parse(liveWeek(today, 0)[0].id + 'T00:00:00Z')
+  return Math.max(0, Math.floor((Date.parse(appointmentDay + 'T00:00:00Z') - monday) / (7 * dayMs)))
+}
+
+export const bookingPath = storePath + '/bookings'
+
+export function bookingFromApi(row: BookingRow, ownerId: string): Booking {
+  return {
+    id: row.id, ownerId, storeName: row.store_name, note: row.note, status: statuses[row.status],
+    date: row.starts_at.slice(0, 10), startsAt: row.starts_at,
+    service: { id: row.service_id, name: row.service_name, summary: '', priceCents: row.price_cents,
+      durationMinutes: row.duration_minutes, cover: fallbackCover, steps: [] },
+    slot: { id: row.slot_id, label: windowLabel(row.starts_at, row.ends_at), remaining: 0, therapistIds: [] },
+    therapist: { id: '', name: '门店安排', portrait: '', years: 0, specialty: '', categories: [], projects: [] },
+  }
+}
+
+export async function readLiveBookings(ownerId: string): Promise<Booking[]> {
+  const rows = await api<BookingRow[]>(bookingPath, 'GET', undefined, true)
+  return rows.map(row => bookingFromApi(row, ownerId))
+}
+
+export async function readLiveBooking(id: string, ownerId: string) {
+  const row = await api<BookingRow>(bookingPath + '/' + encodeURIComponent(id), 'GET', undefined, true)
+  return bookingFromApi(row, ownerId)
+}
+
+export async function writeLiveBooking(id: string | undefined, body: Record<string, unknown>, ownerId: string) {
+  const path = id ? bookingPath + '/' + encodeURIComponent(id) + '/move' : bookingPath
+  return bookingFromApi(await api<BookingRow>(path, 'POST', body, true), ownerId)
+}

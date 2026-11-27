@@ -36,11 +36,11 @@ onLoad(query => {
             <text class="ui-chip">{{ data.durationMinutes }} 分钟</text>
           </view>
         </view>
-        <view class="detail-section">
+        <view v-if="data.summary" class="detail-section">
           <text class="ui-section-title">项目介绍</text>
           <text class="ui-caption">{{ data.summary }}</text>
         </view>
-        <view class="detail-section">
+        <view v-if="data.steps.length" class="detail-section">
           <text class="ui-section-title">服务流程</text>
           <view class="process">
             <view v-for="(step, index) in data.steps" :key="step" class="process__step">

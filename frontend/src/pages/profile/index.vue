@@ -10,6 +10,7 @@ import { approveManager, backendEnabled, refreshApiProfile } from '../../service
 
 const profile = ref<Profile | null>(null)
 const upcoming = ref<number | null>(null)
+const statusShortcuts = backendEnabled ? orderStatuses.filter(item => item === '待服务' || item === '已完成') : orderStatuses
 const artwork = '/static/v3/'
 const serviceLinks = [
   { id: 'ai', name: '我的顾问', tag: 'AI', description: '美容护理问题', portrait: 'consultant.png' },
@@ -131,8 +132,8 @@ onShow(async () => {
           <text class="ui-section-title profile-section__title">我的订单</text>
           <button class="ui-link profile-section__link" @tap="orders">全部订单 ›</button>
         </view>
-        <view class="profile-order-grid">
-          <button v-for="item in orderStatuses" :key="item" class="ui-link order-shortcut"
+        <view class="profile-order-grid" :class="{ 'profile-order-grid--live': backendEnabled }">
+          <button v-for="item in statusShortcuts" :key="item" class="ui-link order-shortcut"
             hover-class="profile-row--pressed" @tap="openOrders(item)">
             <view class="order-shortcut__art" aria-hidden="true">
               <image v-if="orderIcons[item]" :src="artwork + orderIcons[item]" class="order-shortcut__icon" mode="aspectFit" />
@@ -204,6 +205,7 @@ onShow(async () => {
   font-size: 22px; line-height: 1.2; margin-bottom: 2px;
 }
 .profile-order-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.profile-order-grid--live { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .order-shortcut {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 5px; min-height: 64px; padding: 4px 0; color: var(--color-text); line-height: var(--line-title);
