@@ -24,6 +24,7 @@ const bookings = ref<Booking[]>([])
 const services = ref<Service[]>([])
 const staff = ref<Staff[]>([])
 const slots = ref<Slot[]>([])
+const capacityDrafts = ref<Record<string, number>>({})
 let loadVersion = 0
 
 const editing = ref<string | null>(null)
@@ -40,19 +41,29 @@ function edit(service?: Service) {
 }
 
 async function load() {
-  if (!date.value) return
   const version = ++loadVersion
+  const panel = active.value
+  const requiresDate = panel === 'bookings' || panel === 'slots'
+  if (panel === 'bookings') bookings.value = []
+  if (panel === 'slots') slots.value = []
+  if (requiresDate && !date.value) {
+    loading.value = false
+    error.value = ''
+    return
+  }
   loading.value = true
   error.value = ''
   const range = '?first=' + date.value + '&last=' + date.value
-  const panel = active.value
   try {
     if (panel === 'bookings') {
       const result = await api<Booking[]>(base.value + '/bookings' + range)
       if (version === loadVersion) bookings.value = result
     } else if (panel === 'slots') {
       const result = await api<Slot[]>(base.value + '/slots' + range)
-      if (version === loadVersion) slots.value = result
+      if (version === loadVersion) {
+        slots.value = result
+        capacityDrafts.value = Object.fromEntries(result.map(slot => [slot.id, slot.capacity]))
+      }
     } else if (panel === 'services') {
       const result = await api<Service[]>(base.value + '/services')
       if (version === loadVersion) services.value = result
@@ -108,10 +119,10 @@ function createSlots() {
   void save(() => api(base.value + '/slots', 'POST', { dates, starts_at, ends_at, capacity }), '时段已开放。')
 }
 
-function updateSlot(item: Slot, is_open = item.is_open) {
+function updateSlot(item: Slot, capacity: number, is_open: boolean) {
   if (!is_open && item.is_open && item.booked &&
     !window.confirm('此时段有已提交预约。关闭后会停止接收新预约，确认关闭？')) return
-  void save(() => api(base.value + '/slots/' + item.id, 'PUT', { capacity: item.capacity, is_open }), '时段已更新。')
+  void save(() => api(base.value + '/slots/' + item.id, 'PUT', { capacity, is_open }), '时段已更新。')
 }
 
 function complete(item: Booking) {
@@ -141,7 +152,7 @@ void boot()
   <main class="shell">
     <header class="workspace-heading">
       <div><p v-if="storeName" class="store-name">{{ storeName }}</p><h1>{{ heading }}</h1></div>
-      <label v-if="date && (active === 'slots' || active === 'bookings')">到店日期
+      <label v-if="storeName && (active === 'slots' || active === 'bookings')">到店日期
         <input v-model="date" type="date" required :disabled="saving" />
       </label>
     </header>
@@ -151,11 +162,12 @@ void boot()
         @click="active = tab.id; error = ''; success = ''; editing = null">{{ tab.label }}</button>
     </nav>
     <div v-if="error" class="notice error" role="alert">
-      {{ error }} <button @click="date ? load() : boot()">重新加载</button>
+      {{ error }} <button @click="storeName ? load() : boot()">重新加载</button>
     </div>
     <p v-if="success" class="notice" role="status">{{ success }}</p>
     <p v-if="loading" class="notice" role="status">正在读取门店数据…</p>
-    <template v-else-if="date">
+    <p v-else-if="storeName && !date && (active === 'bookings' || active === 'slots')" class="empty">请选择到店日期。</p>
+    <template v-else-if="storeName">
       <section v-if="active === 'bookings'" aria-label="预约记录">
         <p v-if="!bookings.length && !error" class="empty">当天还没有预约。</p>
         <article v-for="item in bookings" :key="item.id" class="record">
@@ -188,10 +200,10 @@ void boot()
           <div><h2>{{ timeRange(item.starts_at, item.ends_at) }}</h2>
             <p>{{ item.upcoming ? (item.is_open ? '开放中' : '已关闭') : '已开始' }} · 已预约 {{ item.booked }} / {{ item.capacity }} 位</p>
           </div>
-          <form v-if="owner && item.upcoming" class="toolbar" @submit.prevent="updateSlot(item)">
-            <label>接待上限<input v-model.number="item.capacity" type="number" :min="Math.max(1, item.booked)" max="1000" required /></label>
+          <form v-if="owner && item.upcoming" class="toolbar" @submit.prevent="updateSlot(item, capacityDrafts[item.id], item.is_open)">
+            <label>接待上限<input v-model.number="capacityDrafts[item.id]" type="number" :min="Math.max(1, item.booked)" max="1000" required /></label>
             <button :disabled="saving">保存上限</button>
-            <button type="button" :disabled="saving" @click="updateSlot(item, !item.is_open)">{{ item.is_open ? '关闭' : '重新开放' }}</button>
+            <button type="button" :disabled="saving" @click="updateSlot(item, item.capacity, !item.is_open)">{{ item.is_open ? '关闭' : '重新开放' }}</button>
           </form>
         </article>
       </section>

@@ -96,3 +96,11 @@ export SMOKE_BUILD_DIR="${TMPDIR:-/tmp}/suyantang-wechat-live-smoke"
 ```
 
 后端检查使用前文配置的 `DATABASE_URL`，在本机启动临时 HTTP 服务。测试结束后清理测试门店及对应记录。
+
+管理网站浏览器验收使用同一份本地 PostgreSQL。在仓库根目录运行以下命令，使用 Playwright 的独立 Chromium。已有兼容 Chrome 时，也可通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定其可执行文件。
+
+```sh
+(cd manager && npm ci && npm run build)
+(cd backend && uv run --locked --with playwright==1.65.2 -- playwright install chromium)
+(cd backend && MANAGER_SMOKE_BUILD=../manager/dist uv run --locked --with playwright==1.65.2 -- python -m unittest discover -s tests -v)
+```

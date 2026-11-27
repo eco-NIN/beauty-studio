@@ -3,6 +3,7 @@ import socket
 import subprocess
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from threading import Thread
@@ -11,11 +12,33 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import uvicorn
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.database import get_engine
 from app.main import app
+
+
+@contextmanager
+def local_server(application: FastAPI, port: int = 0):
+    server = uvicorn.Server(uvicorn.Config(application, log_level="warning", access_log=False))
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", port))
+        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        try:
+            deadline = monotonic() + 5
+            while not server.started and thread.is_alive() and monotonic() < deadline:
+                sleep(0.05)
+            if not server.started:
+                raise RuntimeError("Local smoke-test server did not start.")
+            yield origin
+        finally:
+            server.should_exit = True
+            thread.join(5)
 
 
 @unittest.skipUnless(os.environ.get("DATABASE_URL"), "Configure DATABASE_URL to run PostgreSQL integration tests.")
@@ -189,25 +212,25 @@ class AuthTests(unittest.TestCase):
             connection.execute(text("UPDATE stores SET slug = 'suyantang-live-smoke' WHERE id = :store"),
                                {"store": self.store})
 
-        origin = "http://127.0.0.1:8765"
         script = Path(__file__).resolve().parents[2] / "frontend" / "scripts" / "verify-live.cjs"
-        server = uvicorn.Server(uvicorn.Config(app, log_level="warning", access_log=False))
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-            listener.bind(("127.0.0.1", 8765))
-            with patch("app.auth.verified_wechat_identity", side_effect=lambda code: (self.namespace, code)):
-                thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-                thread.start()
-                try:
-                    deadline = monotonic() + 5
-                    while not server.started and thread.is_alive() and monotonic() < deadline:
-                        sleep(0.05)
-                    self.assertTrue(server.started, "Local smoke-test server did not start.")
-                    result = subprocess.run(
-                        ["node", str(script), os.environ["MINI_PROGRAM_SMOKE_BUILD"], origin],
-                        capture_output=True, text=True, timeout=30,
-                    )
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    print(result.stdout.strip())
-                finally:
-                    server.should_exit = True
-                    thread.join(5)
+        with patch("app.auth.verified_wechat_identity", side_effect=lambda code: (self.namespace, code)):
+            with local_server(app, port=8765) as origin:
+                result = subprocess.run(
+                    ["node", str(script), os.environ["MINI_PROGRAM_SMOKE_BUILD"], origin],
+                    capture_output=True, text=True, timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                print(result.stdout.strip())
+
+    @unittest.skipUnless(os.environ.get("MANAGER_SMOKE_BUILD"), "Provide the compiled manager website.")
+    def test_manager_website_in_browser(self) -> None:
+        from manager_browser import verify_manager_page
+
+        owner, customer = self.login("owner"), self.login("customer")
+        self.create_store(owner["profile"]["id"])
+        website = FastAPI()
+        website.include_router(app.router)
+        website.mount("/manager", StaticFiles(directory=os.environ["MANAGER_SMOKE_BUILD"], html=True))
+        with local_server(website) as origin:
+            verify_manager_page(origin, self.client, self.namespace, self.headers(owner),
+                                customer, self.headers(customer))
