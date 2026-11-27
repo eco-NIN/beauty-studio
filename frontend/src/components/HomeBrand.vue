@@ -24,9 +24,12 @@ defineProps<{ module: HomeModule }>()
   width: min(100%, max(220px, 62%));
   margin: 0 auto;
   background: var(--color-glass);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   text-align: center;
 }
-.home-brand__art { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.home-brand__art { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: .82; }
 .home-brand__copy { position: relative; padding: 38px 8px 18px; }
 .home-brand__name {
   display: block; color: var(--color-brand); font-family: var(--font-brand); font-size: var(--text-brand-compact);

@@ -9,6 +9,7 @@ import { type Service, formatPrice } from '../../services/catalog'
 import { useLoad } from '../../services/use-load'
 
 let id = ''
+const processIcons = [1, 2, 3, 4].map(number => '/static/v3/step-' + number + '.jpg')
 const { data, loading, error, load } = useLoad<Service | null>(null)
 function refresh() { return load(() => getService(id)) }
 function reserve() { if (data.value) openSchedule({ projectId: data.value.id }) }
@@ -23,15 +24,15 @@ onLoad(query => {
     <LoadState :loading="loading" :error="error" :empty="!data" empty-title="此项目暂不可用" @retry="refresh">
       <view v-if="data" class="ui-stack">
         <view class="detail-hero">
-          <image :src="data.cover" class="detail-hero__image" mode="aspectFill" />
-          <view class="detail-hero__line"><text>唤醒肌肤</text><text>遇见更好的自己</text></view>
+          <image :src="data.heroCover || data.cover" class="detail-hero__image" mode="aspectFill" />
+          <view class="detail-hero__shade" aria-hidden="true" />
         </view>
         <view class="ui-surface detail-summary">
-          <text class="ui-heading">{{ data.name }}</text>
+          <text class="ui-heading detail-title">{{ data.name }}</text>
           <text class="ui-money detail-price">{{ formatPrice(data.priceCents) }} 元</text>
           <view class="detail-meta">
             <text class="ui-chip">{{ data.durationMinutes }} 分钟</text>
-            <text class="ui-chip">演示项目</text>
+            <text v-for="tag in data.demoTags" :key="tag" class="ui-chip">{{ tag }}（演示）</text>
           </view>
         </view>
         <view class="ui-surface">
@@ -43,6 +44,7 @@ onLoad(query => {
           <view class="process">
             <view v-for="(step, index) in data.steps" :key="step" class="process__step">
               <text class="process__index">0{{ index + 1 }}</text>
+              <image v-if="processIcons[index]" class="process__icon" :src="processIcons[index]" mode="aspectFit" aria-hidden="true" />
               <text>{{ step }}</text>
             </view>
           </view>
@@ -50,22 +52,34 @@ onLoad(query => {
       </view>
     </LoadState>
     <ActionBar v-if="data && !loading && !error">
-      <UiButton @press="reserve">立即预约 ›</UiButton>
+      <UiButton variant="gold" @press="reserve">立即预约 ›</UiButton>
     </ActionBar>
   </view>
 </template>
 
 <style scoped>
-.detail-hero { position: relative; overflow: hidden; height: 196px; border-radius: var(--radius-surface); background: var(--color-blush); }
-.detail-hero__image { width: 100%; height: 100%; }
-.detail-hero__line {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: var(--space-3) var(--space-4);
-  color: var(--color-brand); background: #fff8f0ed; font-family: var(--font-brand); font-size: 21px; line-height: 1.15;
+.detail-hero {
+  position: relative; overflow: hidden; height: clamp(196px, 59vw, 300px);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
+  background: var(--color-blush);
 }
-.detail-hero__line text { display: block; }
+.detail-hero__image { width: 100%; height: 100%; }
+.detail-hero__shade {
+  position: absolute; top: 0; bottom: 0; left: 0; right: 0;
+  background: linear-gradient(180deg, #42281a29, transparent 28%, transparent 72%, var(--color-background));
+}
+.detail-summary { position: relative; margin-top: -34px; background: var(--color-glass); box-shadow: var(--glass-shadow); }
+.detail-title { font-size: 28px; font-weight: 750; }
 .detail-price { display: block; font-family: var(--font-brand); font-size: 28px; margin: var(--space-1) 0; }
 .detail-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .process { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.process__step { border-radius: 10px; padding: 8px 4px; background: var(--color-selection); text-align: center; font-size: 12px; }
-.process__index { display: block; font-family: var(--font-brand); color: var(--color-brand); font-weight: 650; margin-bottom: 4px; }
+.process__step {
+  min-width: 0; border: 1px solid var(--color-border); border-radius: 12px; padding: 6px 3px 10px;
+  background: linear-gradient(145deg, #fffdf9, #f9e9e3); text-align: center; font-size: 12px;
+}
+.process__index {
+  display: block; width: 22px; height: 22px; margin: 0 auto 4px; border-radius: 50%;
+  background: var(--gold-gradient); font-family: var(--font-brand); color: var(--color-text); line-height: 22px;
+}
+.process__icon { display: block; width: 32px; height: 32px; margin: 0 auto 4px; mix-blend-mode: multiply; }
 </style>

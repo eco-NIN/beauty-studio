@@ -5,7 +5,6 @@ export const brand = {
   tagline: '轻奢护肤 · 专业焕颜',
   english: 'BEAUTY FOR A BETTER YOU',
   brandPanel: artwork + 'brand-panel.jpg',
-  memberCard: artwork + 'member-card.jpg',
   storeName: '悦颜美学演示门店',
   location: null as { latitude: number; longitude: number; address: string } | null,
 }
@@ -17,6 +16,8 @@ export interface Service {
   durationMinutes: number
   priceCents: number
   cover: string
+  heroCover?: string
+  demoTags?: readonly string[]
   steps: readonly string[]
 }
 
@@ -41,6 +42,7 @@ export const services: readonly Service[] = [
   {
     id: 'hydration', name: '深层补水焕颜护理', summary: '从肌肤观察和清洁开始，安排保湿精华与面膜护理。',
     durationMinutes: 120, priceCents: 29800, cover: artwork + 'hydration.jpg',
+    heroCover: artwork + 'hydration-hero.jpg', demoTags: ['敏感肌适用', '含肌肤检测'],
     steps: ['肌肤观察', '面部清洁', '保湿精华护理', '面膜与护理说明'],
   },
   {

@@ -8,6 +8,8 @@ page {
   --color-action: #8b5a33;
   --color-action-pressed: #694124;
   --color-selection: #f6e9da;
+  --gold-gradient: linear-gradient(113deg, #f8e6ca 0%, #e4c290 56%, #c69c6d 100%);
+  --glass-shadow: 0 5px 15px #a4675720, inset 0 1px 0 #fffaf5;
   --color-text: #39251f;
   --color-muted: #695954;
   --color-border: #eadbd2;

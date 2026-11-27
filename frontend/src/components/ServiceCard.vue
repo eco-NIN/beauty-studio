@@ -9,13 +9,19 @@ const emit = defineEmits<{ (event: 'select', id: string): void; (event: 'reserve
 <template>
   <view class="ui-surface service-card" :class="{ 'service-card--featured': featured }">
     <button class="service-card__target" :aria-label="'查看' + service.name + '详情'" @tap="emit('select', service.id)">
-      <image class="service-card__image" :src="service.cover" mode="aspectFill" lazy-load />
+      <image class="service-card__image" :src="service.cover" mode="aspectFill" :lazy-load="!featured" />
       <view class="service-card__copy">
         <text class="service-card__name">{{ service.name }}</text>
-        <text class="ui-money">{{ formatPrice(service.priceCents) }} 元</text>
+        <text v-if="!featured" class="ui-money">{{ formatPrice(service.priceCents) }} 元</text>
       </view>
     </button>
-    <view class="service-card__action"><UiButton variant="secondary" @press="emit('reserve', service.id)">预约 ›</UiButton></view>
+    <view v-if="featured" class="featured-buy">
+      <text class="ui-money featured-buy__price">{{ formatPrice(service.priceCents) }}<text class="featured-buy__unit">元</text></text>
+      <button class="featured-buy__action" :aria-label="'预约' + service.name" @tap="emit('reserve', service.id)">
+        <text class="featured-buy__pill">预约</text>
+      </button>
+    </view>
+    <view v-else class="service-card__action"><UiButton variant="secondary" @press="emit('reserve', service.id)">预约 ›</UiButton></view>
   </view>
 </template>
 
@@ -46,8 +52,15 @@ const emit = defineEmits<{ (event: 'select', id: string): void; (event: 'reserve
   min-height: calc(2 * var(--line-title) * var(--text-caption));
   font-size: var(--text-caption); line-height: var(--line-title);
 }
-.service-card--featured .ui-money {
-  display: block; font-family: var(--font-brand); font-weight: 600; font-size: var(--text-title);
+.featured-buy {
+  display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 0 4px 0 6px;
 }
-.service-card--featured .service-card__action { padding: 0 6px 6px; }
+.featured-buy__price { font-family: var(--font-brand); font-size: 18px; white-space: nowrap; }
+.featured-buy__unit { margin-left: 1px; font-size: 11px; }
+.featured-buy__action {
+  display: flex; justify-content: center; align-items: center; min-height: 44px; min-width: 44px;
+  margin: 0; padding: 0; border: 0; color: var(--color-brand); background: transparent;
+}
+.featured-buy__action::after { border: 0; }
+.featured-buy__pill { padding: 3px 6px; border: 1px solid var(--color-gold-line); border-radius: var(--radius-control); font-size: 12px; }
 </style>

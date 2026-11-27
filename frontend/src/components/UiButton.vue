@@ -1,6 +1,6 @@
 <script setup lang="ts">
 withDefaults(defineProps<{
-  variant?: 'primary' | 'secondary'
+  variant?: 'primary' | 'secondary' | 'gold'
   disabled?: boolean
   loading?: boolean
 }>(), { variant: 'primary', disabled: false, loading: false })
@@ -40,7 +40,12 @@ const emit = defineEmits<{ (event: 'press'): void }>()
 }
 .v3-button::after { border: 0; }
 .v3-button--secondary { color: var(--color-brand); background: var(--color-surface); border-color: var(--color-gold-line); }
+.v3-button--gold {
+  color: var(--color-text); background: var(--gold-gradient); border-color: var(--color-gold-line);
+  box-shadow: 0 3px 9px #9467392b, inset 0 1px 0 #fff9;
+}
 .v3-button--pressed { background: var(--color-action-pressed); }
 .v3-button--secondary.v3-button--pressed { color: var(--color-action-pressed); background: var(--color-selection); }
+.v3-button--gold.v3-button--pressed { background: var(--color-selection); }
 .v3-button--disabled { background: var(--color-disabled); color: var(--color-muted); border-color: var(--color-disabled); }
 </style>

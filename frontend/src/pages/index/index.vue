@@ -32,8 +32,9 @@ onShow(refresh)
 
 <template>
   <view class="ui-page ui-stack home">
+    <image class="home-background" src="/static/v3/home-silk.jpg" mode="aspectFill" aria-hidden="true" />
     <!-- Static component branches keep the module registry compatible with WeChat builds. -->
-    <view v-for="module in modules" :key="module.id">
+    <view v-for="module in modules" :key="module.id" class="home-foreground">
       <HomeBrand v-if="module.type === 'brand'" :module="module" />
       <LoadState
         v-else-if="module.type === 'activity'"
@@ -55,16 +56,15 @@ onShow(refresh)
         <HomeFeatured :title="module.title" :services="data.services" @all="showAll" @select="detail" @reserve="reserve" />
       </LoadState>
     </view>
-    <navigator v-if="dev" url="/pages/diagnostics/index" class="ui-link">开发检查</navigator>
+    <navigator v-if="dev" url="/pages/diagnostics/index" class="ui-link home-foreground">开发检查</navigator>
   </view>
 </template>
 
 <style scoped>
 .home {
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse at 106% 4%, #e8bdbd9c 1%, #fffaf3a8 23%, transparent 42%),
-    radial-gradient(ellipse at -6% 58%, #efc2c6a1 2%, #fffdf9a6 24%, transparent 46%),
-    linear-gradient(137deg, #fff9f6 10%, #fcf4ed 59%, #f6e7e4 100%);
+  position: relative;
 }
+.home-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.home-foreground { position: relative; }
 </style>

@@ -14,7 +14,7 @@ const emit = defineEmits<{ (event: 'select', id: string): void }>()
       <text class="ui-heading">{{ module.title || activity.title }}</text>
       <text class="ui-caption">{{ module.subtitle || activity.description }}</text>
       <view class="activity-banner__action">
-        <UiButton @press="emit('select', activity.projectId)">立即抢购 ›</UiButton>
+        <UiButton variant="gold" @press="emit('select', activity.projectId)">立即抢购 ›</UiButton>
       </view>
     </view>
   </view>
@@ -28,6 +28,7 @@ const emit = defineEmits<{ (event: 'select', id: string): void }>()
   padding: var(--space-4);
   background: linear-gradient(90deg, #fff8f3 0%, #fff8f3ed 38%, #fff8f300 82%);
 }
+.activity-banner__copy .ui-heading { font-size: 24px; }
 .activity-banner__copy .ui-caption { margin-top: var(--space-1); max-width: 184px; }
 .activity-banner__action { margin-top: var(--space-2); width: 124px; }
 </style>

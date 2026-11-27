@@ -1,5 +1,9 @@
+<script setup lang="ts">
+defineProps<{ aboveTab?: boolean }>()
+</script>
+
 <template>
-  <view class="action-bar">
+  <view class="action-bar" :class="{ 'action-bar--above-tab': aboveTab }">
     <view class="action-bar__content"><slot /></view>
   </view>
 </template>
@@ -16,6 +20,8 @@
   border-top: 1px solid var(--color-border);
   background-color: var(--color-surface);
 }
+
+.action-bar--above-tab { padding-bottom: var(--space-3); }
 
 .action-bar__content {
   max-width: var(--content-width);

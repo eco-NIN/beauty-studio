@@ -158,6 +158,24 @@ export function getDateOptions() {
   })
 }
 
+// Demo lunar dates for the two weeks that contain the bookable November fixture.
+const demoLunarDays = ['十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八']
+
+export function getBookingWeeks() {
+  const available = new Set(getDateOptions().map(day => day.id))
+  return [0, 7].map(offset => Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(Date.UTC(2026, 10, 23 + offset + index))
+    const id = day.toISOString().slice(0, 10)
+    return {
+      id,
+      label: String(day.getUTCMonth() + 1) + '/' + day.getUTCDate(),
+      weekday: '周' + weekdays[day.getUTCDay()],
+      lunar: demoLunarDays[offset + index],
+      available: available.has(id),
+    }
+  }))
+}
+
 export function formatBookingDate(date: string) {
   const [year, month, day] = date.split('-').map(Number)
   return month + '月' + day + '日 周' + weekdays[new Date(year, month - 1, day).getDay()]
