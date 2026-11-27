@@ -6,7 +6,6 @@ import HomeBrand from '../../components/HomeBrand.vue'
 import HomeFeatured from '../../components/HomeFeatured.vue'
 import LoadState from '../../components/LoadState.vue'
 import { listActivities, listServices } from '../../services/booking'
-import { openSchedule } from '../../services/booking-session'
 import { type Activity, type Service } from '../../services/catalog'
 import { resolveHomeLayout } from '../../services/home-layout'
 import { useLoad } from '../../services/use-load'
@@ -27,7 +26,6 @@ function detail(id: string) {
   uni.navigateTo({ url: '/pages/service-detail/index?id=' + encodeURIComponent(id) })
 }
 function showAll() { uni.navigateTo({ url: '/pages/catalog/index' }) }
-function reserve(projectId: string) { openSchedule({ projectId }) }
 onShow(refresh)
 </script>
 
@@ -55,7 +53,7 @@ onShow(refresh)
         empty-title="暂无可预约项目"
         @retry="refresh"
       >
-        <HomeFeatured :title="module.title" :services="data.services" @all="showAll" @select="detail" @reserve="reserve" />
+        <HomeFeatured :title="module.title" :services="data.services" @all="showAll" @select="detail" />
       </LoadState>
     </view>
     <navigator v-if="dev" url="/pages/diagnostics/index" class="ui-link home-foreground">开发检查</navigator>

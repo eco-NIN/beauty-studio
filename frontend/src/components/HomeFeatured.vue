@@ -6,7 +6,6 @@ defineProps<{ services: readonly Service[]; title?: string }>()
 const emit = defineEmits<{
   (event: 'all'): void
   (event: 'select', id: string): void
-  (event: 'reserve', id: string): void
 }>()
 </script>
 
@@ -18,7 +17,7 @@ const emit = defineEmits<{
     </view>
     <view class="featured__grid">
       <ServiceCard v-for="item in services" :key="item.id" :service="item" featured
-        @select="emit('select', $event)" @reserve="emit('reserve', $event)" />
+        @select="emit('select', $event)" />
     </view>
   </view>
 </template>

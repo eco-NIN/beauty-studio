@@ -17,7 +17,7 @@ const emit = defineEmits<{ (event: 'select', id: string): void; (event: 'reserve
     </button>
     <view v-if="featured" class="featured-buy">
       <text class="ui-money featured-buy__price">{{ formatPrice(service.priceCents) }}<text class="featured-buy__unit">元</text></text>
-      <button class="featured-buy__action" :aria-label="'预约' + service.name" @tap="emit('reserve', service.id)">
+      <button class="featured-buy__action" :aria-label="'查看' + service.name + '的预约详情'" @tap="emit('select', service.id)">
         <text class="featured-buy__pill">预约</text>
       </button>
     </view>
@@ -37,22 +37,24 @@ const emit = defineEmits<{ (event: 'select', id: string): void; (event: 'reserve
 .service-card__name { display: block; font-family: var(--font-brand); font-weight: 650; font-size: 17px; }
 .service-card__action { flex: 0 0 74px; }
 .service-card--featured {
-  position: relative;
   display: block;
   overflow: hidden;
   padding: 0;
+  border-radius: 12px;
+  background: #fffdfbb8;
+  box-shadow: 0 3px 9px #79502e13;
 }
 .service-card--featured .service-card__target { display: block; width: 100%; }
 .service-card--featured .service-card__image {
-  display: block; width: 100%; height: auto; aspect-ratio: 1 / 1.08; border-radius: 12px;
+  display: block; width: 100%; height: auto; aspect-ratio: 1 / 1.08; border-radius: 12px 12px 0 0;
 }
-.service-card--featured .service-card__copy { padding: 8px 2px 2px; }
+.service-card--featured .service-card__copy { padding: 8px 6px 2px; }
 .service-card--featured .service-card__name {
   min-height: calc(2 * var(--line-title) * var(--text-caption));
   font-size: var(--text-caption); line-height: var(--line-title);
 }
 .featured-buy {
-  display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 0 2px;
+  display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 0 4px 2px 6px;
 }
 .featured-buy__price { font-family: var(--font-brand); font-size: 18px; white-space: nowrap; }
 .featured-buy__unit { margin-left: 1px; font-size: 11px; }
