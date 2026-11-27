@@ -62,6 +62,12 @@ uv run --locked alembic current
 
 后台用服务端环境变量 `WECHAT_APP_ID` 和 `WECHAT_APP_SECRET` 验证小程序登录凭证。首位店主微信登录后，由项目管理员核验其 `GET /api/auth/me` 返回的内部账号 ID，并在 `backend/` 执行 `uv run --locked python -m app.bootstrap <user_id>` 建立默认门店和店主权限。
 
+## 店主管理网站
+
+先运行数据库迁移并启动 API。在 `manager/` 执行 `npm ci` 和 `npm run dev`，打开 Vite 提供的 `/manager/` 地址。网页生成登录码，店主或店员通过已登录的小程序确认。API 通过同源路径 `/api` 访问。
+
+部署时在 `manager/` 执行 `npm run build`，将服务端的 `MANAGER_DIST_DIR` 指向构建产物目录，FastAPI 会在 `/manager/` 提供网页。通过 HTTPS 访问。若本机 HTTP 环境拒绝 Secure Cookie，可仅在本地 API 进程设置 `MANAGER_COOKIE_INSECURE=true`。
+
 ## 提交前验证
 
 ```sh

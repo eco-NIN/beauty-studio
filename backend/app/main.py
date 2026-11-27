@@ -1,6 +1,8 @@
+from os import environ
 from typing import Literal
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.auth import router as auth_router
@@ -25,3 +27,7 @@ app.include_router(manager_login_router)
 @app.get("/api/health", tags=["system"])
 def get_health() -> HealthResponse:
     return HealthResponse(status="ok")
+
+
+if manager_dir := environ.get("MANAGER_DIST_DIR"):
+    app.mount("/manager", StaticFiles(directory=manager_dir, html=True), name="manager")
