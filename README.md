@@ -60,6 +60,8 @@ uv run --locked alembic current
 
 部署环境通过环境变量注入自己的 `DATABASE_URL`。应用启动与数据库迁移分开执行。
 
+后台用服务端环境变量 `WECHAT_APP_ID` 和 `WECHAT_APP_SECRET` 验证小程序登录凭证。首位店主微信登录后，由项目管理员核验其 `GET /api/auth/me` 返回的内部账号 ID，并在 `backend/` 执行 `uv run --locked python -m app.bootstrap <user_id>` 建立默认门店和店主权限。
+
 ## 提交前验证
 
 ```sh

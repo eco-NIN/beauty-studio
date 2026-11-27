@@ -3,12 +3,17 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from app.auth import router as auth_router
+from app.access import router as access_router
+
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
 app = FastAPI(title="Beauty Studio API", version="0.1.0")
+app.include_router(auth_router)
+app.include_router(access_router)
 
 
 @app.get("/api/health", tags=["system"])
