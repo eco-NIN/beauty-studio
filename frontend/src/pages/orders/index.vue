@@ -1,29 +1,65 @@
 <script setup lang="ts">
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
+import BookingCard from '../../components/BookingCard.vue'
 import LoadState from '../../components/LoadState.vue'
 import OrderCard from '../../components/OrderCard.vue'
 import PageIntro from '../../components/PageIntro.vue'
 import UiButton from '../../components/UiButton.vue'
-import { demoEnabled, getProfile } from '../../services/booking'
-import { openSchedule } from '../../services/booking-session'
-import { type Order, type OrderFilter, listOrders, orderStatuses, parseOrderFilter } from '../../services/orders'
+import { type Booking, cancelBooking, demoEnabled, getProfile } from '../../services/booking'
+import { lastSubmittedBooking, openSchedule } from '../../services/booking-session'
+import { type OrderFilter, type OrderRecord, filterOrderRecords, listOrderRecords, orderFilters, parseOrderFilter } from '../../services/orders'
+import { brand } from '../../services/catalog'
 import { useLoad } from '../../services/use-load'
 
-const filters: readonly OrderFilter[] = ['全部', ...orderStatuses]
 const filter = ref<OrderFilter>('全部')
 const signedIn = ref(false)
-const { data, loading, error, load } = useLoad<readonly Order[]>([])
-const visible = computed(() => filter.value === '全部' ? data.value : data.value.filter(order => order.status === filter.value))
-function refresh() { return load(listOrders) }
+const busy = ref('')
+const highlightedId = ref('')
+const { data, loading, error, load } = useLoad<readonly OrderRecord[]>([])
+const visible = computed(() => filterOrderRecords(data.value, filter.value))
+function refresh() { return load(listOrderRecords) }
 function details(id: string) { uni.navigateTo({ url: '/pages/order-detail/index?id=' + encodeURIComponent(id) }) }
 function reserve(projectId: string) { openSchedule({ projectId }) }
 function login() { uni.navigateTo({ url: '/pages/login/index' }) }
+function edit(booking: Booking) { openSchedule({ bookingId: booking.id }) }
+
+function navigate() {
+  const address = brand.location
+  if (!address) {
+    uni.showToast({ title: '暂未配置门店地址', icon: 'none' })
+    return
+  }
+  uni.openLocation({ ...address, name: brand.storeName, fail: () => uni.showToast({ title: '无法打开地图', icon: 'none' }) })
+}
+
+async function cancel(booking: Booking) {
+  if (busy.value) return
+  busy.value = booking.id
+  try {
+    const confirmed = await new Promise<boolean>(resolve => {
+      uni.showModal({ title: '取消预约？', content: '取消后，这个到店时段将被释放。',
+        confirmText: '确认取消', success: result => resolve(result.confirm), fail: () => resolve(false) })
+    })
+    if (confirmed) {
+      await cancelBooking(booking.id)
+      await refresh()
+    }
+  } catch (cause) {
+    uni.showToast({ title: cause instanceof Error ? cause.message : '取消失败，请重试。', icon: 'none' })
+  } finally {
+    busy.value = ''
+  }
+}
+
 onLoad(query => {
   filter.value = parseOrderFilter(query?.filter)
 })
 onShow(() => {
-  signedIn.value = !!getProfile()
+  const profile = getProfile()
+  signedIn.value = !!profile
+  const latest = lastSubmittedBooking()
+  highlightedId.value = latest && latest.ownerId === profile?.id ? latest.id : ''
   void refresh()
 })
 </script>
@@ -32,7 +68,7 @@ onShow(() => {
   <view class="ui-page ui-stack">
     <PageIntro title="我的订单" subtitle="美丽，如期而至" />
     <view class="order-filters">
-      <button v-for="item in filters" :key="item" class="order-filter"
+      <button v-for="item in orderFilters" :key="item" class="order-filter"
         :class="{ 'order-filter--active': filter === item }" @tap="filter = item">{{ item }}</button>
     </view>
     <view v-if="!signedIn" class="ui-surface ui-stack">
@@ -41,8 +77,12 @@ onShow(() => {
     </view>
     <LoadState v-else :loading="loading" :error="error" :empty="!visible.length" empty-title="暂无此类订单" @retry="refresh">
       <view class="ui-stack">
-        <OrderCard v-for="order in visible" :key="order.id" :order="order"
-          @detail="details(order.id)" @reserve="reserve(order.service.id)" />
+        <template v-for="record in visible" :key="record.kind + ':' + record.item.id">
+          <BookingCard v-if="record.kind === 'booking'" :booking="record.item"
+            :highlighted="record.item.id === highlightedId && record.item.status === '待服务'" :locked="!!busy"
+            :busy="record.item.id === busy" @edit="edit(record.item)" @map="navigate" @cancel="cancel(record.item)" />
+          <OrderCard v-else :order="record.item" @detail="details(record.item.id)" @reserve="reserve(record.item.service.id)" />
+        </template>
       </view>
     </LoadState>
   </view>

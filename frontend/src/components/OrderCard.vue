@@ -9,6 +9,10 @@ const emit = defineEmits<{ (event: 'detail'): void; (event: 'reserve'): void }>(
 
 <template>
   <view class="ui-surface order-card">
+    <view class="ui-row order-card__type">
+      <text class="ui-caption">交易订单</text>
+      <text class="ui-chip">{{ order.status }}</text>
+    </view>
     <view class="order-card__summary">
       <image :src="order.service.cover" class="order-card__cover" mode="aspectFill" lazy-load />
       <view class="order-card__info">
@@ -16,7 +20,6 @@ const emit = defineEmits<{ (event: 'detail'): void; (event: 'reserve'): void }>(
         <text class="ui-caption">{{ formatBookingDate(order.date) }} {{ order.time }}</text>
         <text class="ui-caption">技师 {{ order.therapist }}</text>
       </view>
-      <text class="ui-chip order-card__status">{{ order.status }}</text>
     </view>
     <view class="order-card__actions">
       <UiButton variant="secondary" @press="emit('reserve')">再次预约</UiButton>
@@ -30,6 +33,6 @@ const emit = defineEmits<{ (event: 'detail'): void; (event: 'reserve'): void }>(
 .order-card__cover { width: 55px; height: 55px; border-radius: 50%; flex-shrink: 0; }
 .order-card__info { flex: 1; min-width: 0; }
 .order-card__title { display: block; font-family: var(--font-brand); font-weight: 650; font-size: 17px; }
-.order-card__status { flex-shrink: 0; }
+.order-card__type { margin-bottom: var(--space-2); }
 .order-card__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
 </style>

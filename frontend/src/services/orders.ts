@@ -1,9 +1,10 @@
-import { getProfile, demoEnabled } from './booking'
+import { type Booking, getProfile, demoEnabled, listMyBookings } from './booking'
 import { type Service, brand, services } from './catalog'
 
 export const orderStatuses = ['待服务', '待评价', '已完成', '退款售后'] as const
 export type OrderStatus = typeof orderStatuses[number]
-export type OrderFilter = '全部' | OrderStatus
+export const orderFilters = ['全部', ...orderStatuses, '已取消'] as const
+export type OrderFilter = typeof orderFilters[number]
 
 export interface Order {
   id: string
@@ -29,14 +30,35 @@ export function openOrders(filter: OrderFilter) {
   uni.navigateTo({ url: '/pages/orders/index?filter=' + encodeURIComponent(filter) })
 }
 
-export function parseOrderFilter(value: unknown): OrderFilter {
-  return orderStatuses.find(status => value === status || value === encodeURIComponent(status)) ?? '全部'
+export function openOrdersFromBooking() {
+  uni.switchTab({ url: '/pages/profile/index', success: () => openOrders('全部') })
 }
 
-export async function listOrders() {
+export function parseOrderFilter(value: unknown): OrderFilter {
+  return orderFilters.find(status => value === status || value === encodeURIComponent(status)) ?? '全部'
+}
+
+async function listOrders() {
   return demoEnabled && getProfile()?.role === 'customer' ? examples : []
 }
 
 export async function getOrder(id: string) {
   return (await listOrders()).find(order => order.id === id) ?? null
+}
+
+export type OrderRecord = { kind: 'booking'; item: Booking } | { kind: 'purchase'; item: Order }
+
+export async function listOrderRecords(): Promise<OrderRecord[]> {
+  const ownerId = getProfile()?.id
+  if (!ownerId) return []
+  const [bookings, orders] = await Promise.all([listMyBookings(), listOrders()])
+  if (getProfile()?.id !== ownerId) return []
+  return [
+    ...bookings.map(item => ({ kind: 'booking' as const, item })),
+    ...orders.map(item => ({ kind: 'purchase' as const, item })),
+  ]
+}
+
+export function filterOrderRecords(records: readonly OrderRecord[], filter: OrderFilter) {
+  return filter === '全部' ? records : records.filter(record => record.item.status === filter)
 }

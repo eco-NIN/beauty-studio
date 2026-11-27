@@ -2,7 +2,7 @@
 import { type Booking, formatBookingDate } from '../services/booking'
 import UiButton from './UiButton.vue'
 
-withDefaults(defineProps<{ booking: Booking; highlighted?: boolean; busy?: boolean; showActions?: boolean }>(), {
+withDefaults(defineProps<{ booking: Booking; highlighted?: boolean; busy?: boolean; locked?: boolean; showActions?: boolean }>(), {
   showActions: true,
 })
 const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 'cancel'): void }>()
@@ -11,8 +11,11 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
 <template>
   <view class="ui-surface booking-card" :class="{ 'booking-card--new': highlighted }">
     <view class="ui-row">
-      <text class="booking-card__time">{{ formatBookingDate(booking.date) }} · {{ booking.slot.label }}</text>
+      <text class="ui-caption">到店预约</text>
       <text class="ui-chip">{{ booking.status }}</text>
+    </view>
+    <view class="ui-row">
+      <text class="booking-card__time">{{ formatBookingDate(booking.date) }} · {{ booking.slot.label }}</text>
     </view>
     <view class="booking-card__body">
       <image :src="booking.service.cover" class="booking-card__image" mode="aspectFill" lazy-load />
@@ -22,9 +25,9 @@ const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 
       </view>
     </view>
     <view v-if="showActions && booking.status === '待服务'" class="booking-card__actions">
-      <UiButton variant="secondary" :disabled="busy" @press="emit('edit')">改约</UiButton>
-      <UiButton variant="secondary" :disabled="busy" @press="emit('map')">导航</UiButton>
-      <UiButton variant="secondary" :loading="busy" @press="emit('cancel')">取消</UiButton>
+      <UiButton variant="secondary" :disabled="locked" @press="emit('edit')">改约</UiButton>
+      <UiButton variant="secondary" :disabled="locked" @press="emit('map')">导航</UiButton>
+      <UiButton variant="secondary" :disabled="locked" :loading="busy" @press="emit('cancel')">取消</UiButton>
     </view>
   </view>
 </template>

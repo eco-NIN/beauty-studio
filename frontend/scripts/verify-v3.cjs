@@ -14,6 +14,11 @@ function loadTarget(target) {
         setStorageSync: (key, value) => storage.set(key, structuredClone(value)),
         removeStorageSync: key => storage.delete(key),
         navigateTo: options => navigation.push(options.url),
+        redirectTo: options => navigation.push('redirect:' + options.url),
+        switchTab: options => {
+          navigation.push('tab:' + options.url)
+          options.success?.()
+        },
       },
     },
   }
@@ -66,6 +71,12 @@ async function main() {
     '/pages/schedule/index?therapistId=lily',
     '/pages/schedule/index',
   ])
+  session.openBookingResult(true)
+  assert.equal(navigation.at(-1), '/pages/confirm/index')
+  session.openBookingResult(false)
+  assert.equal(navigation.at(-1), 'redirect:/pages/confirm/index')
+  orders.openOrdersFromBooking()
+  assert.deepEqual(navigation.slice(-2), ['tab:/pages/profile/index', '/pages/orders/index?filter=' + encodeURIComponent('全部')])
   const [day, nextDay] = booking.getDateOptions()
   assert.equal(day.id, '2026-11-24')
   assert.equal(nextDay.id, '2026-11-25')
@@ -106,10 +117,16 @@ async function main() {
   assert.equal((await booking.listMyBookings())[0].date, nextDay.id)
   assert.equal((await booking.listSlots(day.id, 'hydration'))[0].remaining, 3)
 
-  const paidOrders = await orders.listOrders()
+  const combined = await orders.listOrderRecords()
+  const paidOrders = combined.filter(record => record.kind === 'purchase').map(record => record.item)
   assert(paidOrders.every(order => order.id !== edited.id))
   assert.equal((await orders.getOrder(paidOrders[0].id)).number, paidOrders[0].number)
-  for (const status of ['全部', ...orders.orderStatuses]) {
+  assert.deepEqual(combined[0], { kind: 'booking', item: edited })
+  assert.equal(combined.length, 4)
+  assert.deepEqual(orders.filterOrderRecords(combined, '待服务').map(record => record.kind), ['booking', 'purchase'])
+  assert.deepEqual(orders.filterOrderRecords(combined, '待评价').map(record => record.kind), ['purchase'])
+  assert.deepEqual(orders.filterOrderRecords(combined, '退款售后'), [])
+  for (const status of orders.orderFilters) {
     orders.openOrders(status)
     const url = new URL(navigation.at(-1), 'https://test.invalid')
     assert.equal(url.pathname, '/pages/orders/index')
@@ -121,7 +138,7 @@ async function main() {
   assert.equal(orders.parseOrderFilter('unknown'), '全部')
   await booking.signIn('staff')
   assert.deepEqual(await booking.listMyBookings(), [])
-  assert.deepEqual(await orders.listOrders(), [])
+  assert.deepEqual(await orders.listOrderRecords(), [])
   await assert.rejects(booking.cancelBooking(edited.id), { code: 'unavailable' })
 
   // A window with only one remaining space must admit one booking, even with two eligible staff.
@@ -137,12 +154,14 @@ async function main() {
   await booking.signIn('customer')
   await booking.cancelBooking(edited.id)
   assert.equal((await booking.listMyBookings())[0].status, '已取消')
+  assert.deepEqual(orders.filterOrderRecords(await orders.listOrderRecords(), '已取消').map(record => record.item.id), [edited.id])
   assert.equal((await booking.listSlots(nextDay.id, 'hydration'))[0].remaining, 3)
   assert.equal(storage.get('beauty-studio:booking-demo:v1:bookings'), 'legacy snapshot')
   await booking.signIn('owner')
   assert.equal(booking.getProfile().role, 'owner')
   booking.signOut()
   assert.equal(booking.getProfile(), null)
+  assert.deepEqual(await orders.listOrderRecords(), [])
 
   const release = loadTarget('build').booking
   assert.equal(release.demoEnabled, false)

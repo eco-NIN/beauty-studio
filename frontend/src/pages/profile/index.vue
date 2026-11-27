@@ -4,9 +4,9 @@ import { computed, ref } from 'vue'
 import PageIntro from '../../components/PageIntro.vue'
 import RoleBadge from '../../components/RoleBadge.vue'
 import UiButton from '../../components/UiButton.vue'
-import { type Profile, demoEnabled, getProfile, listMyBookings, signOut } from '../../services/booking'
+import { type Profile, demoEnabled, getProfile, signOut } from '../../services/booking'
 import { brand } from '../../services/catalog'
-import { openOrders, orderStatuses } from '../../services/orders'
+import { filterOrderRecords, listOrderRecords, openOrders, orderStatuses } from '../../services/orders'
 
 const profile = ref<Profile | null>(null)
 const upcoming = ref<number | null>(null)
@@ -18,7 +18,7 @@ const serviceLinks = [
 let refreshVersion = 0
 
 function openLogin() { uni.navigateTo({ url: '/pages/login/index' }) }
-function appointments() { uni.switchTab({ url: '/pages/appointments/index' }) }
+function pendingOrders() { openOrders('待服务') }
 function orders() { openOrders('全部') }
 function support(id: 'ai' | 'human') { uni.navigateTo({ url: '/pages/support/index?type=' + id }) }
 function logout() {
@@ -34,8 +34,8 @@ onShow(async () => {
   upcoming.value = null
   if (!profile.value) return
   try {
-    const records = await listMyBookings()
-    if (version === refreshVersion) upcoming.value = records.filter(item => item.status === '待服务').length
+    const records = await listOrderRecords()
+    if (version === refreshVersion) upcoming.value = filterOrderRecords(records, '待服务').length
   } catch {
     // The full list exposes retry; the account summary omits an unavailable count.
   }
@@ -67,9 +67,9 @@ onShow(async () => {
 
     <view class="ui-surface profile-shortcuts">
       <view><text class="profile-shortcuts__label">收藏</text><text class="ui-caption">暂无收藏</text></view>
-      <button class="ui-link profile-shortcuts__link" @tap="appointments">
+      <button class="ui-link profile-shortcuts__link" @tap="pendingOrders">
         <text class="profile-shortcuts__label">待服务</text>
-        <text class="ui-caption">{{ upcoming === null ? '查看预约 ›' : upcoming + ' 项 ›' }}</text>
+        <text class="ui-caption">{{ upcoming === null ? '查看订单 ›' : upcoming + ' 项 ›' }}</text>
       </button>
     </view>
 
