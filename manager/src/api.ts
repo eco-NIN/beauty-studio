@@ -2,6 +2,7 @@ export type Membership = { store_id: string; slug: string; role: 'owner' | 'staf
 export type Profile = { id: string; name: string; memberships: Membership[] }
 export type ServiceInput = {
   name: string; description: string; cover: string; price_cents: number; duration_minutes: number; active: boolean
+  steps: string[]; featured_title: string; featured_description: string; featured_image: string
 }
 export type Service = ServiceInput & { id: string }
 export type Slot = {
@@ -18,11 +19,12 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const file = body instanceof File ? body : null
   const response = await fetch('/api' + path, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? undefined : { 'Content-Type': file?.type || 'application/json' },
+    body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
   }).catch(() => { throw new ApiError(0, '无法连接后端，请检查网络后重试。') })
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => null)

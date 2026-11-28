@@ -3,7 +3,7 @@ import UiButton from './UiButton.vue'
 import { type Activity } from '../services/catalog'
 import { type HomeModule } from '../services/home-layout'
 
-defineProps<{ activity: Activity; module: HomeModule }>()
+defineProps<{ activity: Activity; module: HomeModule; actionLabel: string }>()
 const emit = defineEmits<{ (event: 'select', id: string): void }>()
 </script>
 
@@ -14,7 +14,7 @@ const emit = defineEmits<{ (event: 'select', id: string): void }>()
       <text class="ui-heading">{{ module.title || activity.title }}</text>
       <text class="ui-caption">{{ module.subtitle || activity.description }}</text>
       <view class="activity-banner__action">
-        <UiButton variant="gold" @press="emit('select', activity.projectId)">立即抢购 ›</UiButton>
+        <UiButton variant="gold" @press="emit('select', activity.projectId)">{{ actionLabel }}</UiButton>
       </view>
     </view>
   </view>

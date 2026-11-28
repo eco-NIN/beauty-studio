@@ -40,6 +40,7 @@ button:disabled { opacity: .55; cursor: default; }
 .editor { margin: 0 0 18px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 14px; justify-items: start; }
 .fields { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 10px; }
 .fields .wide { grid-column: 1 / -1; }
+.service-preview { display: block; width: 120px; height: 76px; object-fit: cover; border-radius: 8px; }
 label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
 label.checkbox { display: flex; align-items: center; gap: 6px; }
 label.checkbox input { min-height: auto; }

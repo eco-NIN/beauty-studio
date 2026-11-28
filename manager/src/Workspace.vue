@@ -20,6 +20,7 @@ const error = ref('')
 const success = ref('')
 const loading = ref(false)
 const saving = ref(false)
+const uploading = ref(false)
 const bookings = ref<Booking[]>([])
 const services = ref<Service[]>([])
 const staff = ref<Staff[]>([])
@@ -28,7 +29,11 @@ const capacityDrafts = ref<Record<string, number>>({})
 let loadVersion = 0
 
 const editing = ref<string | null>(null)
-const draft = ref({ name: '', description: '', cover: '', price: 0, duration_minutes: 60, active: true })
+function emptyDraft() {
+  return { name: '', description: '', cover: '', price: 0, duration_minutes: 60, active: true,
+    stepsText: '', featured_title: '', featured_description: '', featured_image: '' }
+}
+const draft = ref(emptyDraft())
 const batch = ref({ starts_at: '10:00', ends_at: '12:00', capacity: 3, days: 1 })
 const staffId = ref('')
 const statusText = { scheduled: '待服务', completed: '已完成', cancelled: '已取消' }
@@ -36,8 +41,25 @@ const statusText = { scheduled: '待服务', completed: '已完成', cancelled: 
 function edit(service?: Service) {
   editing.value = service?.id ?? 'new'
   draft.value = service ? { name: service.name, description: service.description, cover: service.cover,
-    price: service.price_cents / 100, duration_minutes: service.duration_minutes, active: service.active }
-    : { name: '', description: '', cover: '', price: 0, duration_minutes: 60, active: true }
+    price: service.price_cents / 100, duration_minutes: service.duration_minutes, active: service.active,
+    stepsText: service.steps.join('\n'), featured_title: service.featured_title,
+    featured_description: service.featured_description, featured_image: service.featured_image }
+    : emptyDraft()
+}
+
+async function uploadImage(event: Event, field: 'cover' | 'featured_image') {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || uploading.value) return
+  error.value = ''
+  if (file.size > 5 * 1024 * 1024) { error.value = '图片不能超过 5 MB。'; return }
+  uploading.value = true
+  try {
+    const result = await api<{ url: string }>(base.value + '/images', 'POST', file)
+    draft.value[field] = result.url
+  } catch (cause) { error.value = message(cause) }
+  finally { uploading.value = false }
 }
 
 async function load() {
@@ -102,8 +124,14 @@ async function save(action: () => Promise<unknown>, confirmation: string) {
 }
 
 function saveService() {
-  const { price, ...fields } = draft.value
-  const body: ServiceInput = { ...fields, price_cents: Math.round(price * 100) }
+  if (uploading.value) return
+  const { price, stepsText, ...fields } = draft.value
+  const steps = stepsText.split('\n').map(line => line.trim()).filter(Boolean)
+  if (steps.length > 12 || steps.some(step => step.length > 100)) {
+    error.value = '最多填写 12 个步骤，每步不超过 100 字。'
+    return
+  }
+  const body: ServiceInput = { ...fields, steps, price_cents: Math.round(price * 100) }
   const id = editing.value
   void save(async () => {
     await api(base.value + '/services' + (id === 'new' ? '' : '/' + id), id === 'new' ? 'POST' : 'PUT', body)
@@ -158,7 +186,7 @@ void boot()
     </header>
     <nav class="tabs" aria-label="管理功能">
       <button v-for="tab in availableTabs" :key="tab.id" type="button"
-        :aria-current="active === tab.id ? 'page' : undefined" :disabled="saving"
+        :aria-current="active === tab.id ? 'page' : undefined" :disabled="saving || uploading"
         @click="active = tab.id; error = ''; success = ''; editing = null">{{ tab.label }}</button>
     </nav>
     <div v-if="error" class="notice error" role="alert">
@@ -216,13 +244,22 @@ void boot()
             <label>项目名称<input v-model.trim="draft.name" required maxlength="100" /></label>
             <label>价格（元）<input v-model.number="draft.price" type="number" min="0" max="21474836.47" step="0.01" required /></label>
             <label>时长（分钟）<input v-model.number="draft.duration_minutes" type="number" min="1" max="1440" required /></label>
-            <label>封面地址（选填）<input v-model.trim="draft.cover" maxlength="500" /></label>
+            <label>项目封面（选填）<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="uploading || saving"
+              @change="uploadImage($event, 'cover')" /></label>
+            <label class="wide">封面地址（也可填网址）<input v-model.trim="draft.cover" maxlength="500" /></label>
+            <img v-if="draft.cover" :src="draft.cover" class="service-preview" alt="项目封面预览" />
             <label class="wide">项目介绍<textarea v-model="draft.description" maxlength="2000" rows="3" /></label>
+            <label class="wide">服务流程（每行一步）<textarea v-model="draft.stepsText" rows="4" /></label>
+            <label class="wide">首页主推标题（填了即主推）<input v-model.trim="draft.featured_title" maxlength="60" /></label>
+            <label class="wide">首页主推说明<textarea v-model="draft.featured_description" maxlength="200" rows="2" /></label>
+            <label>首页活动图（选填）<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="uploading || saving"
+              @change="uploadImage($event, 'featured_image')" /></label>
+            <img v-if="draft.featured_image" :src="draft.featured_image" class="service-preview" alt="首页活动图预览" />
             <label class="checkbox"><input v-model="draft.active" type="checkbox" /> 上架展示</label>
           </div>
           <div class="toolbar">
-            <button class="primary" :disabled="saving">保存项目</button>
-            <button type="button" :disabled="saving" @click="editing = null">取消</button>
+            <button class="primary" :disabled="saving || uploading">{{ uploading ? '正在上传图片…' : '保存项目' }}</button>
+            <button type="button" :disabled="saving || uploading" @click="editing = null">取消</button>
           </div>
         </form>
         <p v-if="!services.length && !error" class="empty">还没有护理项目。</p>
@@ -230,6 +267,7 @@ void boot()
           <div><h2>{{ item.name }}</h2><p>¥{{ (item.price_cents / 100).toFixed(2) }} · {{ item.duration_minutes }} 分钟</p></div>
           <div class="record-actions">
             <span class="status">{{ item.active ? '已上架' : '未上架' }}</span>
+            <span v-if="item.active && item.featured_title" class="status">首页主推</span>
             <button v-if="owner" :disabled="saving" @click="edit(item)">编辑</button>
           </div>
         </article>

@@ -11,7 +11,7 @@ import { resolveHomeLayout } from '../../services/home-layout'
 import { useLoad } from '../../services/use-load'
 import { backendEnabled } from '../../services/api'
 
-const modules = resolveHomeLayout().filter(module => !backendEnabled || module.type !== 'activity')
+const modules = resolveHomeLayout()
 const dev = import.meta.env.DEV && !backendEnabled
 const { data, loading, error, load } = useLoad<{ activities: readonly Activity[]; services: readonly Service[] }>({
   activities: [], services: [],
@@ -20,6 +20,14 @@ const { data, loading, error, load } = useLoad<{ activities: readonly Activity[]
 function refresh() {
   return load(async () => {
     const [activities, services] = await Promise.all([listActivities(), listServices()])
+    if (backendEnabled) {
+      const first = services[0]
+      const featured = services.find(item => item.featured)?.featured
+      const spotlight = featured || (first && {
+        title: '门店推荐', description: first.name, image: '/static/v3/season-banner.jpg', projectId: first.id,
+      })
+      return { activities: spotlight ? [spotlight] : [], services }
+    }
     return { activities, services }
   })
 }
@@ -38,14 +46,15 @@ onShow(refresh)
     <view v-for="module in modules" :key="module.id" class="home-foreground">
       <HomeBrand v-if="module.type === 'brand'" :module="module" />
       <LoadState
-        v-else-if="module.type === 'activity'"
+        v-else-if="module.type === 'activity' && (!backendEnabled || data.activities.length)"
         :loading="loading && !data.activities.length"
         :error="error"
         :empty="!data.activities.length"
         empty-title="暂无门店活动"
         @retry="refresh"
       >
-        <HomeActivity v-if="data.activities[0]" :module="module" :activity="data.activities[0]" @select="detail" />
+        <HomeActivity v-if="data.activities[0]" :module="module" :activity="data.activities[0]"
+          :action-label="backendEnabled ? '查看项目 ›' : '立即抢购 ›'" @select="detail" />
       </LoadState>
       <LoadState
         v-else-if="module.type === 'featured'" :loading="loading && !data.services.length"

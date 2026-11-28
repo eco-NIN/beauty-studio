@@ -17,6 +17,7 @@ export interface Service {
   cover: string
   heroCover?: string
   steps: readonly string[]
+  featured?: Activity
 }
 
 export interface Activity {

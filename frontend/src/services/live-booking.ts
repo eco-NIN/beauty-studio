@@ -1,8 +1,11 @@
-import { ApiError, api, apiProfile, bookingStorageScope, storePath } from './api'
+import { ApiError, api, apiProfile, bookingStorageScope, mediaUrl, storePath } from './api'
 import type { Booking, BookingDraft, BookingStatus, Slot } from './booking'
 import type { Service } from './catalog'
 
-type ServiceRow = { id: string; name: string; description: string; cover: string; price_cents: number; duration_minutes: number }
+type ServiceRow = {
+  id: string; name: string; description: string; cover: string; price_cents: number; duration_minutes: number
+  steps?: string[]; featured_title?: string; featured_description?: string; featured_image?: string
+}
 type SlotRow = { id: string; starts_at: string; ends_at: string; remaining: number; status: 'available' | 'full' | 'closed' }
 type BookingRow = {
   id: string; service_id: string; service_name: string; price_cents: number; duration_minutes: number;
@@ -23,7 +26,11 @@ export async function liveServices(): Promise<Service[]> {
   const rows = await api<ServiceRow[]>(storePath + '/services')
   return rows.map(row => ({
     id: row.id, name: row.name, summary: row.description, priceCents: row.price_cents,
-    durationMinutes: row.duration_minutes, cover: row.cover || fallbackCover, steps: [],
+    durationMinutes: row.duration_minutes, cover: mediaUrl(row.cover) || fallbackCover, steps: row.steps || [],
+    featured: row.featured_title ? {
+      title: row.featured_title, description: row.featured_description || row.name,
+      image: mediaUrl(row.featured_image || row.cover) || '/static/v3/season-banner.jpg', projectId: row.id,
+    } : undefined,
   }))
 }
 

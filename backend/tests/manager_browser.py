@@ -1,6 +1,7 @@
 """Optional browser acceptance checks against a temporary, local FastAPI server."""
 
 import os
+import base64
 from datetime import date, timedelta
 from uuid import uuid4
 
@@ -32,11 +33,19 @@ def verify_manager_page(origin, client, slug, owner_headers, customer, customer_
             page.get_by_role("button", name="新增项目").click()
             page.get_by_label("项目名称").fill("验收护理")
             page.get_by_label("价格（元）").fill("298")
+            page.get_by_label("服务流程（每行一步）").fill("清洁\n保湿")
+            page.get_by_label("首页主推标题（填了即主推）").fill("冬日护理")
+            png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPioAAAAASUVORK5CYII=")
+            page.get_by_label("项目封面（选填）").set_input_files({"name": "cover.png", "mimeType": "image/png", "buffer": png})
+            expect(page.get_by_alt_text("项目封面预览")).to_be_visible()
             page.get_by_role("button", name="保存项目").click()
             expect(page.get_by_text("项目已保存。")).to_be_visible()
             catalog = client.get(f"/api/stores/{slug}/services").json()
             service = catalog[0]
             assert service["name"] == "验收护理" and service["price_cents"] == 29800
+            assert service["steps"] == ["清洁", "保湿"] and service["featured_title"] == "冬日护理"
+            cover = client.get(service["cover"])
+            assert cover.status_code == 200 and cover.content == png
 
             page.get_by_role("button", name="门店日历").click()
             field = page.get_by_label("到店日期")

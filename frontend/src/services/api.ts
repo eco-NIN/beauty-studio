@@ -3,9 +3,10 @@ const storeSlug = import.meta.env.VITE_STORE_SLUG?.trim() || 'suyantang'
 export const backendEnabled = import.meta.env.VITE_BOOKING_MODE === 'api'
 export const storePath = '/stores/' + encodeURIComponent(storeSlug)
 export const bookingStorageScope = baseUrl + ':' + storeSlug
+export const mediaUrl = (path: string) => path.startsWith('/api/media/') ? baseUrl + path : path
 const sessionKey = 'suyantang:api-session:v1:' + baseUrl
 type Membership = { slug: string; store_id: string; role: 'owner' | 'staff' }
-type ApiProfile = { id: string; name: string; memberships: Membership[] }
+type ApiProfile = { id: string; name: string; needs_name?: boolean; memberships: Membership[] }
 type StoredSession = { token: string; profile: ApiProfile }
 
 export class ApiError extends Error {
@@ -18,6 +19,7 @@ function session(): StoredSession | null {
 
 function publicProfile(profile: ApiProfile) {
   return { id: profile.id, name: profile.name,
+    needsName: !!profile.needs_name,
     role: profile.memberships.find(item => item.slug === storeSlug)?.role ?? 'customer' as const }
 }
 
@@ -77,6 +79,14 @@ export async function refreshApiProfile() {
     if (error instanceof ApiError && error.status === 401) return null
     throw error
   }
+}
+
+export async function saveRealName(name: string) {
+  const current = session()
+  const profile = await api<ApiProfile>('/auth/me/name', 'POST', { name }, true)
+  if (!current || session()?.token !== current.token) throw new ApiError(401, '请重新登录。')
+  uni.setStorageSync(sessionKey, { token: current.token, profile })
+  return publicProfile(profile)
 }
 
 export async function apiSignOut() {

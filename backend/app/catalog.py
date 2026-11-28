@@ -15,7 +15,8 @@ from app.database import get_engine
 router = APIRouter(tags=["catalog and availability"])
 STORE = "/api/stores/{slug}"
 MANAGE = "/api/manage/stores/{store_id}"
-SERVICE_COLUMNS = "id, name, description, cover, price_cents, duration_minutes, active"
+SERVICE_COLUMNS = ("id, name, description, cover, price_cents, duration_minutes, active, "
+                   "steps, featured_title, featured_description, featured_image")
 
 
 class ServiceInput(BaseModel):
@@ -27,6 +28,12 @@ class ServiceInput(BaseModel):
     price_cents: int = Field(ge=0, le=2_147_483_647)
     duration_minutes: int = Field(gt=0, le=1440)
     active: bool = True
+    steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = Field(
+        default_factory=list, max_length=12
+    )
+    featured_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+    featured_description: str = Field(default="", max_length=200)
+    featured_image: str = Field(default="", max_length=500)
 
 
 class SlotBatch(BaseModel):
@@ -121,9 +128,12 @@ def managed_services(store_id: UUID, session: Session = Depends(current_session)
 def create_service(store_id: UUID, body: ServiceInput, session: Session = Depends(current_session)) -> dict:
     with get_engine().begin() as connection:
         require_store_role(connection, store_id, session.user_id, owner_only=True)
+        clear_previous_feature(connection, store_id, body)
         row = connection.execute(text(f"""
-            INSERT INTO services (store_id, name, description, cover, price_cents, duration_minutes, active)
-            VALUES (:store, :name, :description, :cover, :price_cents, :duration_minutes, :active)
+            INSERT INTO services (store_id, name, description, cover, price_cents, duration_minutes, active,
+                                  steps, featured_title, featured_description, featured_image)
+            VALUES (:store, :name, :description, :cover, :price_cents, :duration_minutes, :active,
+                    :steps, :featured_title, :featured_description, :featured_image)
             RETURNING {SERVICE_COLUMNS}
         """), {"store": store_id, **body.model_dump()}).mappings().one()
         return dict(row)
@@ -134,14 +144,27 @@ def update_service(store_id: UUID, service_id: UUID, body: ServiceInput,
                    session: Session = Depends(current_session)) -> dict:
     with get_engine().begin() as connection:
         require_store_role(connection, store_id, session.user_id, owner_only=True)
+        clear_previous_feature(connection, store_id, body, service_id)
         row = connection.execute(text(f"""
             UPDATE services SET name = :name, description = :description, cover = :cover,
-                price_cents = :price_cents, duration_minutes = :duration_minutes, active = :active
+                price_cents = :price_cents, duration_minutes = :duration_minutes, active = :active,
+                steps = :steps, featured_title = :featured_title, featured_description = :featured_description,
+                featured_image = :featured_image
             WHERE store_id = :store AND id = :id RETURNING {SERVICE_COLUMNS}
         """), {"store": store_id, "id": service_id, **body.model_dump()}).mappings().one_or_none()
         if row is None:
             raise HTTPException(404, "门店项目不存在。")
         return dict(row)
+
+
+def clear_previous_feature(connection: Connection, store_id: UUID, body: ServiceInput, keep: UUID | None = None):
+    if not body.active or not body.featured_title:
+        return
+    connection.execute(text("SELECT id FROM stores WHERE id = :id FOR UPDATE"), {"id": store_id})
+    connection.execute(text("""
+        UPDATE services SET featured_title = '' WHERE store_id = :store AND active AND featured_title <> ''
+        AND (CAST(:keep AS uuid) IS NULL OR id <> :keep)
+    """), {"store": store_id, "keep": keep})
 
 
 @router.get(MANAGE + "/slots")
