@@ -16,7 +16,7 @@ type BookingRow = {
 const statuses: Record<BookingRow['status'], BookingStatus> = {
   scheduled: '待服务', completed: '已完成', cancelled: '已取消',
 }
-const fallbackCover = '/static/v3/booking-silk.jpg'
+const fallbackCover = '/static/v3/booking-silk.webp'
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
 function windowLabel(start: string, end: string) {
@@ -31,7 +31,7 @@ export async function liveServices(): Promise<Service[]> {
     stepImages: row.step_images?.map(mediaUrl) || [],
     featured: (row.featured_enabled ?? !!row.featured_title) ? {
       title: row.featured_title || row.name, description: row.featured_description || row.description || '查看护理内容',
-      image: mediaUrl(row.featured_image || row.cover) || '/static/v3/season-banner.jpg', projectId: row.id,
+      image: mediaUrl(row.featured_image || row.cover) || '/static/v3/season-banner.webp', projectId: row.id,
     } : undefined,
   }))
 }

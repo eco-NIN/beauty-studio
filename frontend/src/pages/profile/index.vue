@@ -14,8 +14,8 @@ const upcoming = ref<number | null>(null)
 const statusShortcuts = backendEnabled ? orderStatuses.filter(item => item === '待服务' || item === '已完成') : orderStatuses
 const artwork = '/static/v3/'
 const serviceLinks = [
-  { id: 'ai', name: '我的顾问', tag: 'AI', description: '美容护理问题', portrait: 'consultant.png' },
-  { id: 'human', name: '在线客服', tag: '人工', description: '门店与预约咨询', portrait: 'support.png' },
+  { id: 'ai', name: '我的顾问', tag: 'AI', description: '美容护理问题', portrait: 'consultant.webp' },
+  { id: 'human', name: '在线客服', tag: '人工', description: '门店与预约咨询', portrait: 'support.webp' },
 ] as const
 const orderIcons: Partial<Record<OrderStatus, string>> = {
   待评价: 'status-review.png',
@@ -99,7 +99,7 @@ onShow(async () => {
 
 <template>
   <view class="ui-page ui-stack profile">
-    <image class="profile-background" :src="artwork + 'profile-floral.jpg'" mode="aspectFill" aria-hidden="true" />
+    <image class="profile-background" :src="artwork + 'profile-floral.webp'" mode="aspectFill" aria-hidden="true" />
     <PageTop />
     <view class="ui-stack profile-content">
       <view v-if="profile" class="profile-account">
@@ -125,7 +125,7 @@ onShow(async () => {
       </view>
 
       <view class="member">
-        <image :src="artwork + 'member-ribbon.png'" class="member__asset" mode="aspectFit" aria-hidden="true" />
+        <image :src="artwork + 'member-ribbon.webp'" class="member__asset" mode="aspectFit" aria-hidden="true" />
         <view class="member__content">
           <text class="member__title">悦颜黑金卡</text>
           <view v-if="demoEnabled" class="member__metrics">

@@ -24,7 +24,7 @@ function refresh() {
       const first = services[0]
       const featured = services.flatMap(item => item.featured ? [item.featured] : [])
       const spotlight = first && {
-        title: '门店推荐', description: first.name, image: '/static/v3/season-banner.jpg', projectId: first.id,
+        title: '门店推荐', description: first.name, image: '/static/v3/season-banner.webp', projectId: first.id,
       }
       return { activities: featured.length ? featured : spotlight ? [spotlight] : [], services }
     }
@@ -40,7 +40,7 @@ onShow(refresh)
 
 <template>
   <view class="ui-page ui-stack home">
-    <image class="home-background" src="/static/v3/home-silk.jpg" mode="aspectFill" aria-hidden="true" />
+    <image class="home-background" src="/static/v3/home-silk.webp" mode="aspectFill" aria-hidden="true" />
     <PageTop />
     <!-- Static component branches keep the module registry compatible with WeChat builds. -->
     <view v-for="module in modules" :key="module.id" class="home-foreground">

@@ -46,33 +46,33 @@ export interface Therapist {
 export const services: readonly Service[] = [
   {
     id: 'hydration', name: '深层补水焕颜护理', summary: '从肌肤观察和清洁开始，安排保湿精华与面膜护理。',
-    durationMinutes: 120, priceCents: 29800, cover: artwork + 'hydration.jpg',
-    heroCover: artwork + 'hydration-hero.jpg',
+    durationMinutes: 120, priceCents: 29800, cover: artwork + 'hydration.webp',
+    heroCover: artwork + 'hydration-hero.webp',
     steps: ['肌肤观察', '面部清洁', '保湿精华护理', '面膜与护理说明'],
   },
   {
     id: 'cleansing', name: '小气泡清洁', summary: '面部清洁与日常基础护理。',
-    durationMinutes: 60, priceCents: 16800, cover: artwork + 'cleansing.jpg',
+    durationMinutes: 60, priceCents: 16800, cover: artwork + 'cleansing.webp',
     steps: ['沟通护理需求', '面部清洁', '基础护理', '日常护理说明'],
   },
   {
     id: 'shoulder', name: '精油肩颈护理', summary: '结合精油和轻柔手法安排肩颈护理。',
-    durationMinutes: 90, priceCents: 16800, cover: artwork + 'shoulder.jpg',
+    durationMinutes: 90, priceCents: 16800, cover: artwork + 'shoulder.webp',
     steps: ['沟通护理需求', '选择护理用品', '肩颈护理', '整理与说明'],
   },
 ]
 
 export const advisors: readonly Therapist[] = [
-  { id: 'lily', name: '小雅', portrait: artwork + 'advisor-lily.jpg', years: 8,
+  { id: 'lily', name: '小雅', portrait: artwork + 'advisor-lily.webp', years: 8,
     specialty: '面部清洁与保湿护理', categories: ['面部护理'], projects: ['hydration', 'cleansing'] },
-  { id: 'amy', name: '阿美', portrait: artwork + 'advisor-amy.jpg', years: 6,
+  { id: 'amy', name: '阿美', portrait: artwork + 'advisor-amy.webp', years: 6,
     specialty: '面部清洁与肩颈护理', categories: ['面部护理', '身体SPA'], projects: ['cleansing', 'shoulder'] },
 ]
 
 export const seasonalActivity: Activity = {
   title: '秋冬焕肤季',
   description: '深层补水焕颜护理',
-  image: artwork + 'season-banner.jpg',
+  image: artwork + 'season-banner.webp',
   projectId: 'hydration',
 }
 
