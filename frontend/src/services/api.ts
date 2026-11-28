@@ -5,7 +5,7 @@ export const storePath = '/stores/' + encodeURIComponent(storeSlug)
 export const bookingStorageScope = baseUrl + ':' + storeSlug
 export const mediaUrl = (path: string) => path.startsWith('/api/media/') ? baseUrl + path : path
 const sessionKey = 'suyantang:api-session:v1:' + baseUrl
-const ngrokTrial = /^https:\/\/[a-z0-9-]+\.ngrok-free\.(?:dev|app)$/i.test(baseUrl)
+export const trialMediaOrigin = /^https:\/\/[a-z0-9-]+\.ngrok-free\.(?:dev|app)$/i.test(baseUrl) ? baseUrl : ''
 type Membership = { slug: string; store_id: string; role: 'owner' | 'staff' }
 type ApiProfile = { id: string; name: string; needs_name?: boolean; memberships: Membership[] }
 type StoredSession = { token: string; profile: ApiProfile }
@@ -37,7 +37,7 @@ export async function api<T>(path: string, method: 'GET' | 'POST' = 'GET', data?
 
   const header: Record<string, string> = { Accept: 'application/json' }
   if (token) header.Authorization = 'Bearer ' + token
-  if (ngrokTrial) header['ngrok-skip-browser-warning'] = 'true'
+  if (trialMediaOrigin) header['ngrok-skip-browser-warning'] = 'true'
 
   return new Promise<T>((resolve, reject) => {
     uni.request({

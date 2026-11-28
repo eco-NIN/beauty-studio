@@ -1,6 +1,7 @@
-import { ApiError, api, apiProfile, bookingStorageScope, mediaUrl, storePath } from './api'
+import { ApiError, api, apiProfile, bookingStorageScope, storePath } from './api'
 import type { Booking, BookingDraft, BookingStatus, Slot } from './booking'
 import type { Service } from './catalog'
+import { resolveMedia } from './trial-media'
 
 type ServiceRow = {
   id: string; name: string; description: string; cover: string; price_cents: number; duration_minutes: number
@@ -25,14 +26,21 @@ function windowLabel(start: string, end: string) {
 
 export async function liveServices(): Promise<Service[]> {
   const rows = await api<ServiceRow[]>(storePath + '/services')
-  return rows.map(row => ({
-    id: row.id, name: row.name, summary: row.description, priceCents: row.price_cents,
-    durationMinutes: row.duration_minutes, cover: mediaUrl(row.cover) || fallbackCover, steps: row.steps || [],
-    stepImages: row.step_images?.map(mediaUrl) || [],
-    featured: (row.featured_enabled ?? !!row.featured_title) ? {
-      title: row.featured_title || row.name, description: row.featured_description || row.description || '查看护理内容',
-      image: mediaUrl(row.featured_image || row.cover) || '/static/v3/season-banner.jpg', projectId: row.id,
-    } : undefined,
+  return Promise.all(rows.map(async row => {
+    const isFeatured = row.featured_enabled ?? !!row.featured_title
+    const [cover, stepImages, featuredImage] = await Promise.all([
+      resolveMedia(row.cover),
+      Promise.all((row.step_images || []).map(resolveMedia)),
+      isFeatured ? resolveMedia(row.featured_image || row.cover) : '',
+    ])
+    return {
+      id: row.id, name: row.name, summary: row.description, priceCents: row.price_cents,
+      durationMinutes: row.duration_minutes, cover: cover || fallbackCover, steps: row.steps || [], stepImages,
+      featured: isFeatured ? {
+        title: row.featured_title || row.name, description: row.featured_description || row.description || '查看护理内容',
+        image: featuredImage || '/static/v3/season-banner.jpg', projectId: row.id,
+      } : undefined,
+    }
   }))
 }
 
