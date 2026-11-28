@@ -52,7 +52,7 @@ onMounted(refresh)
       </div>
     </header>
     <p v-if="error" class="standalone notice error" role="alert">{{ error }}</p>
-    <Workspace v-if="membership" :key="membership.store_id" :membership="membership" />
+    <Workspace v-if="membership" :key="membership.store_id" :membership="membership" :account-id="profile.id" />
     <main v-else class="standalone"><p>当前账号没有可管理的门店。请联系店主。</p></main>
   </template>
   <template v-else>

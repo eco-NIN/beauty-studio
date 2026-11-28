@@ -141,6 +141,30 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(browser.get(services_url).status_code, 403)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(customer)).json()["memberships"], [])
 
+    def test_owner_can_list_store_accounts_and_change_roles_safely(self) -> None:
+        owner, other, outsider = (self.login(name) for name in ("owner", "other", "outsider"))
+        owner_id, other_id, outsider_id = (item["profile"]["id"] for item in (owner, other, outsider))
+        self.create_store(owner_id)
+        headers, other_headers = self.headers(owner), self.headers(other)
+        url = f"/api/manage/stores/{self.store}/accounts"
+        with patch("app.auth.verified_wechat_identity", return_value=(self.namespace, "other")):
+            login = self.client.post("/api/auth/wechat", json={"code": "test-code", "store_slug": self.namespace})
+        self.assertEqual(login.status_code, 200, login.text)
+        self.assertEqual({row["id"]: row["role"] for row in self.client.get(url, headers=headers).json()},
+                         {owner_id: "owner", other_id: "customer"})
+        self.assertEqual(self.client.get(url, headers=other_headers).status_code, 403)
+        self.assertEqual(self.client.put(f"{url}/{outsider_id}/role", json={"role": "staff"},
+                                         headers=headers).status_code, 404)
+        self.assertEqual(self.client.put(f"{url}/{owner_id}/role", json={"role": "customer"},
+                                         headers=headers).status_code, 409)
+        for role in ("staff", "owner", "customer"):
+            result = self.client.put(f"{url}/{other_id}/role", json={"role": role}, headers=headers)
+            self.assertEqual(result.status_code, 204, result.text)
+            entry = next(row for row in self.client.get(url, headers=headers).json() if row["id"] == other_id)
+            self.assertEqual(entry["role"], role)
+            self.assertEqual(self.client.get(url, headers=other_headers).status_code, 200 if role == "owner" else 403)
+        self.assertEqual(self.client.get("/api/auth/me", headers=other_headers).json()["memberships"], [])
+
     def create_store(self, owner_id: str) -> None:
         with get_engine().begin() as connection:
             self.store = connection.scalar(text("""

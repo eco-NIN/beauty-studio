@@ -137,8 +137,7 @@ def wechat_login(body: WechatLogin) -> dict:
                 VALUES ('wechat', :namespace, :subject, :user)
             """), {**identity, "user": user_id})
         profile = get_profile(connection, user_id)
-        if not profile["needs_name"]:
-            enroll_store_customer(connection, body.store_slug, user_id)
+        enroll_store_customer(connection, body.store_slug, user_id)
         return {"token": create_session(connection, user_id, "mini_program"), "profile": profile}
 
 

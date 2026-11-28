@@ -129,16 +129,24 @@ def verify_manager_page(origin, client, slug, owner_headers, customer, customer_
             expect(second_record).to_contain_text("已完成")
             assert client.get(f"{bookings_url}/{second_id}", headers=customer_headers).json()["status"] == "completed"
 
-            page.get_by_role("button", name="店员权限").click()
-            page.get_by_label("店员的素颜堂账号 ID").fill(customer["profile"]["id"])
-            page.get_by_role("button", name="添加店员").click()
-            expect(page.get_by_text("店员权限已授予。")).to_be_visible()
-            page.get_by_role("button", name="撤销权限").click()
-            expect(page.get_by_text("店员权限已撤销。")).to_be_visible()
+            page.get_by_role("button", name="账号权限").click()
+            owner_row = page.get_by_role("article").filter(has_text="当前账号")
+            expect(owner_row).to_contain_text("店主")
+            expect(owner_row.get_by_role("button", name="保存角色")).to_have_count(0)
+            page.get_by_label("搜索账号").fill(customer["profile"]["id"])
+            account = page.get_by_role("article").filter(has_text=customer["profile"]["id"])
+            expect(page.get_by_role("article")).to_have_count(1)
+            expect(account.locator(".status")).to_have_text("顾客")
+            for role, label in (("staff", "店员"), ("owner", "店主"), ("customer", "顾客")):
+                account.get_by_role("combobox").select_option(role)
+                account.get_by_role("button", name="保存角色").click()
+                expect(account.locator(".status")).to_have_text(label)
+            page.get_by_label("按角色筛选").select_option("staff")
+            expect(page.get_by_text("暂无匹配账号。")).to_be_visible()
             assert client.get("/api/auth/me", headers=customer_headers).json()["memberships"] == []
 
             page.set_viewport_size({"width": 390, "height": 844})
-            expect(page.get_by_role("heading", name="店员权限")).to_be_visible()
+            expect(page.get_by_role("heading", name="账号权限")).to_be_visible()
             assert page.locator("html").evaluate("(el) => el.scrollWidth === el.clientWidth")
             page.get_by_role("button", name="退出").click()
             expect(page.get_by_role("heading", name="门店管理")).to_be_visible()

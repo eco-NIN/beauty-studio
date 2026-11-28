@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { api, dayInStore, message, timeRange, type Booking, type Customer, type Membership,
-  type Service, type ServiceInput, type Slot, type Staff } from './api'
+  type Service, type ServiceInput, type Slot, type StoreAccount, type AccountRole } from './api'
 
-const props = defineProps<{ membership: Membership }>()
-type Panel = 'bookings' | 'slots' | 'services' | 'staff' | 'customers'
+const props = defineProps<{ membership: Membership; accountId: string }>()
+type Panel = 'bookings' | 'slots' | 'services' | 'accounts' | 'customers'
 const tabs: { id: Panel; label: string }[] = [
   { id: 'bookings', label: '预约与日历' }, { id: 'services', label: '项目管理' },
-  { id: 'customers', label: '顾客档案' }, { id: 'staff', label: '店员权限' },
+  { id: 'customers', label: '顾客档案' }, { id: 'accounts', label: '账号权限' },
 ]
 const active = ref<Panel>('bookings')
 const owner = computed(() => props.membership.role === 'owner')
-const availableTabs = computed(() => tabs.filter(tab => !['staff', 'customers'].includes(tab.id) || owner.value))
+const availableTabs = computed(() => tabs.filter(tab => !['accounts', 'customers'].includes(tab.id) || owner.value))
 const schedulePage = computed(() => active.value === 'bookings' || active.value === 'slots')
 const heading = computed(() => tabs.find(tab => tab.id === (schedulePage.value ? 'bookings' : active.value))?.label)
 const base = computed(() => '/manage/stores/' + props.membership.store_id)
@@ -24,7 +24,18 @@ const saving = ref(false)
 const uploading = ref(false)
 const bookings = ref<Booking[]>([])
 const services = ref<Service[]>([])
-const staff = ref<Staff[]>([])
+const accounts = ref<StoreAccount[]>([])
+const accountQuery = ref('')
+const accountRole = ref<AccountRole | ''>('')
+const roleDrafts = ref<Record<string, AccountRole>>({})
+const roleLabels: Record<AccountRole, string> = { owner: '店主', staff: '店员', customer: '顾客' }
+const visibleAccounts = computed(() => {
+  const query = accountQuery.value.trim().toLowerCase()
+  return accounts.value.filter(item =>
+    (!accountRole.value || item.role === accountRole.value)
+    && (item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query)),
+  )
+})
 const customers = ref<Customer[]>([])
 const customerQuery = ref('')
 const customerHistory = ref<Booking[]>([])
@@ -63,7 +74,6 @@ function emptyDraft() {
 }
 const draft = ref(emptyDraft())
 const batch = ref({ starts_at: '10:00', ends_at: '12:00', capacity: 3, days: 1 })
-const staffId = ref('')
 const statusText = { scheduled: '待服务', completed: '已完成', cancelled: '已取消' }
 const stepIcons = [
   { value: 'icon:consult', label: '◇ 咨询' }, { value: 'icon:cleanse', label: '◌ 清洁' },
@@ -152,8 +162,14 @@ async function load() {
       const result = await api<Customer[]>(base.value + '/customers')
       if (version === loadVersion) customers.value = result
     } else {
-      const result = await api<Staff[]>(base.value + '/staff')
-      if (version === loadVersion) staff.value = result
+      const result = await api<StoreAccount[]>(base.value + '/accounts')
+      if (version === loadVersion) {
+        const previousRoles = new Map(accounts.value.map(item => [item.id, item.role]))
+        roleDrafts.value = Object.fromEntries(result.map(item => [
+          item.id, previousRoles.get(item.id) === item.role ? (roleDrafts.value[item.id] ?? item.role) : item.role,
+        ]))
+        accounts.value = result
+      }
     }
   } catch (cause) {
     if (version === loadVersion) error.value = message(cause)
@@ -218,16 +234,14 @@ function complete(item: Booking) {
   }
 }
 
-function grant() {
-  void save(async () => {
-    await api(base.value + '/staff/' + encodeURIComponent(staffId.value.trim()), 'PUT')
-    staffId.value = ''
-  }, '店员权限已授予。')
-}
-
-function revoke(item: Staff) {
-  if (window.confirm('撤销该账号在此门店的店员权限？')) {
-    void save(() => api(base.value + '/staff/' + item.id, 'DELETE'), '店员权限已撤销。')
+function saveAccountRole(item: StoreAccount) {
+  const role = roleDrafts.value[item.id]
+  if (!role || role === item.role || item.id === props.accountId) return
+  const confirmation = role === 'owner'
+    ? `将「${item.name}」设为店主？该账号可管理门店账号权限。`
+    : `确认将「${item.name}」的角色由${roleLabels[item.role]}改为${roleLabels[role]}？`
+  if (window.confirm(confirmation)) {
+    void save(() => api(base.value + '/accounts/' + item.id + '/role', 'PUT', { role }), '账号角色已更新。')
   }
 }
 
@@ -412,16 +426,31 @@ void boot()
           </div>
         </section>
 
-        <section v-else aria-label="店员账号">
-          <form class="editor" @submit.prevent="grant">
-            <label>店员的素颜堂账号 ID<input v-model.trim="staffId" required
-              pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" /></label>
-            <button class="primary" :disabled="saving">添加店员</button>
-          </form>
-          <p v-if="!staff.length && !error" class="empty">还没有添加店员。</p>
-          <article v-for="item in staff" :key="item.id" class="record">
-            <div><h2>{{ item.name }}</h2><p class="note">{{ item.id }}</p></div>
-            <button class="danger-button" :disabled="saving" @click="revoke(item)">撤销权限</button>
+        <section v-else aria-label="门店账号">
+          <div class="section-bar account-filters">
+            <label class="customer-search">搜索账号<input v-model="accountQuery" type="search" placeholder="输入姓名或账号 ID" /></label>
+            <label>按角色筛选
+              <select v-model="accountRole">
+                <option value="">全部角色</option>
+                <option v-for="(label, role) in roleLabels" :key="role" :value="role">{{ label }}</option>
+              </select>
+            </label>
+            <span class="list-count">{{ visibleAccounts.length }} 个账号</span>
+          </div>
+          <p v-if="!visibleAccounts.length && !error" class="empty">暂无匹配账号。</p>
+          <article v-for="item in visibleAccounts" :key="item.id" class="record">
+            <div class="account-identity">
+              <h2>{{ item.name }}</h2>
+              <span class="status" :class="'role--' + item.role">{{ roleLabels[item.role] }}</span>
+              <span v-if="item.id === accountId" class="list-count">当前账号</span>
+              <p class="note account-id">账号 ID：{{ item.id }}</p>
+            </div>
+            <form v-if="item.id !== accountId" class="record-actions" @submit.prevent="saveAccountRole(item)">
+              <select v-model="roleDrafts[item.id]" :aria-label="'为' + item.name + '选择角色'" :disabled="saving">
+                <option v-for="(label, role) in roleLabels" :key="role" :value="role">{{ label }}</option>
+              </select>
+              <button :disabled="saving || roleDrafts[item.id] === item.role">保存角色</button>
+            </form>
           </article>
         </section>
       </template>

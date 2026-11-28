@@ -13,8 +13,10 @@ export type Booking = {
   id: string; slot_id: string; customer_id: string; customer_name: string; service_name: string; starts_at: string; ends_at: string; note: string;
   status: 'scheduled' | 'completed' | 'cancelled'
 }
-export type Staff = { id: string; name: string }
-export type Customer = Staff & { joined_at: string; latest_booking: string | null; booking_count: number }
+type AccountIdentity = { id: string; name: string }
+export type AccountRole = Membership['role'] | 'customer'
+export type StoreAccount = AccountIdentity & { role: AccountRole }
+export type Customer = AccountIdentity & { joined_at: string; latest_booking: string | null; booking_count: number }
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
