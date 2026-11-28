@@ -45,10 +45,10 @@ const canNavigate = computed(() => props.booking.status === '待服务'
 .booking-card { padding: var(--space-4) 0; }
 .booking-card--new .booking-card__time { color: var(--color-brand); }
 .booking-card--new .ui-chip { background: var(--gold-gradient); color: var(--color-text); }
-.booking-card__time { flex: 1; font-weight: 650; }
+.booking-card__time { flex: 1; font-weight: 700; }
 .booking-card__body { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
 .booking-card__image { width: 54px; height: 54px; border-radius: 8px; flex-shrink: 0; }
-.booking-card__service { display: block; font-family: var(--font-brand); font-weight: 650; font-size: 17px; }
+.booking-card__service { display: block; font-family: var(--font-brand); font-weight: 700; font-size: 17px; }
 .booking-card__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
 .booking-card__actions--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>

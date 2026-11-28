@@ -33,7 +33,7 @@ const emit = defineEmits<{ (event: 'detail'): void; (event: 'reserve'): void }>(
 .order-card__summary { display: flex; align-items: flex-start; gap: var(--space-2); }
 .order-card__cover { width: 55px; height: 55px; border-radius: 50%; flex-shrink: 0; }
 .order-card__info { flex: 1; min-width: 0; }
-.order-card__title { display: block; font-family: var(--font-brand); font-weight: 650; font-size: 17px; }
+.order-card__title { display: block; font-family: var(--font-brand); font-weight: 700; font-size: 17px; }
 .order-card__type { margin-bottom: var(--space-2); }
 .order-card__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
 </style>

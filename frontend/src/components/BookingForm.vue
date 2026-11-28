@@ -200,7 +200,7 @@ watch(() => props.activation, () => {
 
 <template>
   <view class="ui-page ui-page--action ui-stack booking-form">
-    <image class="booking-form__background" src="/static/v3/booking-silk.webp" mode="aspectFill" aria-hidden="true" />
+    <image class="booking-form__background" src="/static/v3/booking-silk.jpg" mode="aspectFill" aria-hidden="true" />
     <PageTop :back="!tabEntry" />
     <view class="booking-form__contents">
       <PageIntro :title="bookingId ? '调整到店预约' : '预约到店'" subtitle="BEAUTY APPOINTMENT" />

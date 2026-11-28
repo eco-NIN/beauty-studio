@@ -34,7 +34,7 @@ const emit = defineEmits<{ (event: 'select', id: string): void; (event: 'reserve
 .service-card__target::after { border: 0; }
 .service-card__image { width: 68px; height: 68px; flex-shrink: 0; border-radius: 10px; background: var(--color-blush); }
 .service-card__copy { min-width: 0; line-height: var(--line-body); }
-.service-card__name { display: block; font-family: var(--font-brand); font-weight: 650; font-size: 17px; }
+.service-card__name { display: block; font-family: var(--font-brand); font-weight: 700; font-size: 17px; }
 .service-card__action { flex: 0 0 74px; }
 .service-card--featured {
   display: block;

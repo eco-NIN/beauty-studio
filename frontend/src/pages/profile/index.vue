@@ -9,13 +9,14 @@ import { type OrderStatus, filterOrderRecords, listOrderRecords, openOrders, ord
 import { apiProfile, approveManager, backendEnabled, refreshApiProfile } from '../../services/api'
 
 const profile = ref<Profile | null>(null)
+const memberImageReady = ref(false)
 const needsName = ref(false)
 const upcoming = ref<number | null>(null)
 const statusShortcuts = backendEnabled ? orderStatuses.filter(item => item === '待服务' || item === '已完成') : orderStatuses
 const artwork = '/static/v3/'
 const serviceLinks = [
-  { id: 'ai', name: '我的顾问', tag: 'AI', description: '美容护理问题', portrait: 'consultant.webp' },
-  { id: 'human', name: '在线客服', tag: '人工', description: '门店与预约咨询', portrait: 'support.webp' },
+  { id: 'ai', name: '我的顾问', tag: 'AI', description: '美容护理问题', portrait: 'consultant.png' },
+  { id: 'human', name: '在线客服', tag: '人工', description: '门店与预约咨询', portrait: 'support.png' },
 ] as const
 const orderIcons: Partial<Record<OrderStatus, string>> = {
   待评价: 'status-review.png',
@@ -99,7 +100,7 @@ onShow(async () => {
 
 <template>
   <view class="ui-page ui-stack profile">
-    <image class="profile-background" :src="artwork + 'profile-floral.webp'" mode="aspectFill" aria-hidden="true" />
+    <image class="profile-background" :src="artwork + 'profile-floral.jpg'" mode="aspectFill" aria-hidden="true" />
     <PageTop />
     <view class="ui-stack profile-content">
       <view v-if="profile" class="profile-account">
@@ -125,7 +126,9 @@ onShow(async () => {
       </view>
 
       <view class="member">
-        <image :src="artwork + 'member-ribbon.webp'" class="member__asset" mode="aspectFit" aria-hidden="true" />
+        <view v-if="!memberImageReady" class="member__fallback" aria-hidden="true" />
+        <image src="/static/v3/member-ribbon.png" class="member__asset" mode="aspectFit" aria-hidden="true"
+          @load="memberImageReady = true" @error="memberImageReady = false" />
         <view class="member__content">
           <text class="member__title">悦颜黑金卡</text>
           <view v-if="demoEnabled" class="member__metrics">
@@ -193,7 +196,7 @@ onShow(async () => {
 .profile-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: .86; }
 .profile-content { position: relative; }
 .profile-account { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-height: var(--touch-target); padding: 0 var(--space-2); }
-.profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 650; }
+.profile-account__name, .profile-account__login { font-size: var(--text-body); font-weight: 700; }
 .profile-account__login { align-self: flex-start; }
 .manager-code { min-height: var(--touch-target); padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: 8px; }
 .profile-section { padding: 0 var(--space-2); }
@@ -201,11 +204,15 @@ onShow(async () => {
 .profile-section__title { margin: 0; }
 .profile-section__link { padding: 0 0 0 var(--space-2); }
 .member { position: relative; aspect-ratio: 720 / 316; min-height: 135px; }
+.member__fallback {
+  position: absolute; top: 16%; right: 7%; bottom: 8%; left: 7%; border-radius: 14px;
+  background: linear-gradient(135deg, #342a22, #171310 66%, #3d2f20);
+}
 .member__asset { position: absolute; width: 100%; height: 100%; left: 0; top: 0; }
 .member__content { position: absolute; top: 24%; left: 12%; right: 12%; display: grid; gap: var(--space-2); }
 .member__title {
   display: block; color: #f8dfb8; font-family: var(--font-brand);
-  font-size: var(--text-title); font-weight: 650; line-height: var(--line-title);
+  font-size: var(--text-title); font-weight: 700; line-height: var(--line-title);
 }
 .member__label { display: block; color: #f6e8d7; font-size: 12px; line-height: 1.35; }
 .member__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 74px)); gap: var(--space-3); }
@@ -233,7 +240,7 @@ onShow(async () => {
 .profile-row + .profile-row { border-top: 1px solid var(--color-border); }
 .profile-row--pressed { background: var(--color-selection); }
 .service-row { min-height: 62px; padding: var(--space-2) 0; }
-.service-row__name { color: var(--color-text); font-size: var(--text-body); font-weight: 650; margin-right: 8px; }
+.service-row__name { color: var(--color-text); font-size: var(--text-body); font-weight: 700; margin-right: 8px; }
 .service-row__identity { display: flex; align-items: center; gap: var(--space-2); }
 .service-row__portrait { width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
 .human-tag { color: var(--color-error); background: var(--color-error-bg); }

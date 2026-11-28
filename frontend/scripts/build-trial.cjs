@@ -26,5 +26,11 @@ const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
 config.appid = appId
 config.projectname = '素颜堂'
 config.setting.urlCheck = true
+const packOptions = config.packOptions ??= {}
+const include = packOptions.include ??= []
+// Keep local artwork used through runtime paths when WeChat excludes unused files.
+if (!include.some(item => item.type === 'folder' && item.value === 'static/v3')) {
+  include.push({ type: 'folder', value: 'static/v3' })
+}
 fs.writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n')
 console.log('试用构建已生成，请在微信开发者工具中导入：' + output)

@@ -18,8 +18,8 @@ page {
   --color-error-bg: #fcecf1;
   --color-success: #38604b;
   --color-success-bg: #edf4ee;
-  --font-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-brand: "Songti SC", "Noto Serif CJK SC", "STSong", serif;
+  --font-body: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-brand: var(--font-body);
   --text-caption: 13px;
   --text-body: 15px;
   --text-title: 20px;
@@ -47,6 +47,8 @@ page {
   line-height: var(--line-body);
 }
 
+button, input, textarea { font-family: inherit; }
+
 .ui-page {
   box-sizing: border-box;
   max-width: var(--content-width);
@@ -66,13 +68,13 @@ page {
 .ui-heading, .ui-section-title {
   display: block;
   font-family: var(--font-brand);
-  font-weight: 650;
+  font-weight: 700;
   line-height: var(--line-title);
 }
 .ui-heading { font-size: var(--text-heading); }
 .ui-section-title { font-size: var(--text-title); margin-bottom: var(--space-3); }
 .ui-caption { display: block; color: var(--color-muted); font-size: var(--text-caption); }
-.ui-money { color: var(--color-brand); font-variant-numeric: tabular-nums; font-weight: 650; }
+.ui-money { color: var(--color-brand); font-variant-numeric: tabular-nums; font-weight: 700; }
 .ui-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ui-chip {
   display: inline-block;
