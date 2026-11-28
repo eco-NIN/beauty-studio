@@ -19,7 +19,7 @@ page {
   --color-success: #38604b;
   --color-success-bg: #edf4ee;
   --font-body: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-brand: var(--font-body);
+  --font-brand: "Suyantang Serif", "Songti SC", "Noto Serif CJK SC", "STSong", var(--font-body);
   --text-caption: 13px;
   --text-body: 15px;
   --text-title: 20px;

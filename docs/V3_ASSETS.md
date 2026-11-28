@@ -21,3 +21,11 @@ ZIP 内的序号从 1 开始，对应归档中的 PNG 编号。运行包只用�
 资源位于 `frontend/src/static/v3/`。摄影图已压至适合页面的尺寸，小程序打包版使用压缩后的 JPEG 和 PNG，黑金卡保留透明底，使用本地 PNG 以兼容微信真机。业务图片引用集中在 `frontend/src/services/catalog.ts`，底栏图标由 `pages.json` 原生配置引用。
 
 待补：小气泡和肩颈项目的通栏摄影原图，当前使用各自的项目封面。补水头图取自设计原图中的干净区域，保留原比例的通栏裁切。背景裁切避开了源图中的固定界面，首屏关键图在本地小程序包中随页面加载。首页与登录页品牌区使用透明花枝。
+
+## 标题字体
+
+品牌名、标题和黑金卡沿用宋体风格。小程序包内嵌思源宋体简体中文（Noto Serif SC）的 700 字重 WOFF 子集，覆盖源代码中的简体中文和常用数字、标点。店主输入的其他生僻字使用系统字体回退。正文、表单和按钮沿用系统黑体。
+
+[字体上游](https://github.com/google/fonts/tree/main/ofl/notoserifsc) · [SIL OFL 1.1](../frontend/src/static/licenses/suyantang-serif-OFL.txt)
+
+新增固定中文标题后，用上游 `NotoSerifSC[wght].ttf` 和 Python 的 `fonttools` 运行 `frontend/scripts/build-brand-serif.py` 重新生成子集。字体样式随小程序包加载，无需配置额外域名。
