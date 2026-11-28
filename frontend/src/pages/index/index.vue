@@ -22,11 +22,11 @@ function refresh() {
     const [activities, services] = await Promise.all([listActivities(), listServices()])
     if (backendEnabled) {
       const first = services[0]
-      const featured = services.find(item => item.featured)?.featured
-      const spotlight = featured || (first && {
+      const featured = services.flatMap(item => item.featured ? [item.featured] : [])
+      const spotlight = first && {
         title: '门店推荐', description: first.name, image: '/static/v3/season-banner.jpg', projectId: first.id,
-      })
-      return { activities: spotlight ? [spotlight] : [], services }
+      }
+      return { activities: featured.length ? featured : spotlight ? [spotlight] : [], services }
     }
     return { activities, services }
   })
@@ -53,7 +53,12 @@ onShow(refresh)
         empty-title="暂无门店活动"
         @retry="refresh"
       >
-        <HomeActivity v-if="data.activities[0]" :module="module" :activity="data.activities[0]"
+        <swiper v-if="data.activities.length > 1" class="activity-slides" indicator-dots circular>
+          <swiper-item v-for="activity in data.activities" :key="activity.projectId">
+            <HomeActivity :module="module" :activity="activity" action-label="查看项目 ›" slide @select="detail" />
+          </swiper-item>
+        </swiper>
+        <HomeActivity v-else-if="data.activities[0]" :module="module" :activity="data.activities[0]"
           :action-label="backendEnabled ? '查看项目 ›' : '立即抢购 ›'" @select="detail" />
       </LoadState>
       <LoadState
@@ -77,4 +82,5 @@ onShow(refresh)
 }
 .home-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .home-foreground { position: relative; }
+.activity-slides { height: 188px; }
 </style>

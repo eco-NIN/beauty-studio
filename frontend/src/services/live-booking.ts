@@ -4,7 +4,8 @@ import type { Service } from './catalog'
 
 type ServiceRow = {
   id: string; name: string; description: string; cover: string; price_cents: number; duration_minutes: number
-  steps?: string[]; featured_title?: string; featured_description?: string; featured_image?: string
+  steps?: string[]; step_images?: string[]; featured_enabled?: boolean
+  featured_title?: string; featured_description?: string; featured_image?: string
 }
 type SlotRow = { id: string; starts_at: string; ends_at: string; remaining: number; status: 'available' | 'full' | 'closed' }
 type BookingRow = {
@@ -27,8 +28,9 @@ export async function liveServices(): Promise<Service[]> {
   return rows.map(row => ({
     id: row.id, name: row.name, summary: row.description, priceCents: row.price_cents,
     durationMinutes: row.duration_minutes, cover: mediaUrl(row.cover) || fallbackCover, steps: row.steps || [],
-    featured: row.featured_title ? {
-      title: row.featured_title, description: row.featured_description || row.name,
+    stepImages: row.step_images?.map(mediaUrl) || [],
+    featured: (row.featured_enabled ?? !!row.featured_title) ? {
+      title: row.featured_title || row.name, description: row.featured_description || row.description || '查看护理内容',
       image: mediaUrl(row.featured_image || row.cover) || '/static/v3/season-banner.jpg', projectId: row.id,
     } : undefined,
   }))

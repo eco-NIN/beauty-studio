@@ -17,7 +17,13 @@ export interface Service {
   cover: string
   heroCover?: string
   steps: readonly string[]
+  stepImages?: readonly string[]
   featured?: Activity
+}
+
+export const workflowSymbols: Record<string, string> = {
+  'icon:consult': '◇', 'icon:cleanse': '◌', 'icon:hydrate': '♧',
+  'icon:care': '✿', 'icon:finish': '✓',
 }
 
 export interface Activity {

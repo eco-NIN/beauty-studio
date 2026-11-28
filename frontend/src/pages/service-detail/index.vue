@@ -6,12 +6,15 @@ import LoadState from '../../components/LoadState.vue'
 import UiButton from '../../components/UiButton.vue'
 import { getService } from '../../services/booking'
 import { openSchedule } from '../../services/booking-session'
-import { type Service, formatPrice } from '../../services/catalog'
+import { type Service, formatPrice, workflowSymbols } from '../../services/catalog'
 import { useLoad } from '../../services/use-load'
 
 let id = ''
 const processIcons = [1, 2, 3, 4].map(number => '/static/v3/step-' + number + '.jpg')
 const { data, loading, error, load } = useLoad<Service | null>(null)
+function stepImage(index: number) {
+  return data.value?.stepImages ? (data.value.stepImages[index] || '') : (processIcons[index] || '')
+}
 function refresh() { return load(() => getService(id)) }
 function reserve() { if (data.value) openSchedule({ projectId: data.value.id }) }
 onLoad(query => {
@@ -43,9 +46,10 @@ onLoad(query => {
         <view v-if="data.steps.length" class="detail-section">
           <text class="ui-section-title">服务流程</text>
           <view class="process">
-            <view v-for="(step, index) in data.steps" :key="step" class="process__step">
-              <text class="process__index">0{{ index + 1 }}</text>
-              <image v-if="processIcons[index]" class="process__icon" :src="processIcons[index]" mode="aspectFit" aria-hidden="true" />
+            <view v-for="(step, index) in data.steps" :key="index" class="process__step">
+              <text class="process__index">{{ index < 9 ? '0' : '' }}{{ index + 1 }}</text>
+              <text v-if="workflowSymbols[stepImage(index)]" class="process__glyph" aria-hidden="true">{{ workflowSymbols[stepImage(index)] }}</text>
+              <image v-else-if="stepImage(index)" class="process__icon" :src="stepImage(index)" mode="aspectFit" aria-hidden="true" />
               <text>{{ step }}</text>
             </view>
           </view>
@@ -84,4 +88,5 @@ onLoad(query => {
   background: var(--gold-gradient); font-family: var(--font-brand); color: var(--color-text); line-height: 22px;
 }
 .process__icon { display: block; width: 32px; height: 32px; margin: 0 auto 4px; mix-blend-mode: multiply; }
+.process__glyph { display: block; line-height: 32px; font-size: 22px; color: var(--color-brand); }
 </style>

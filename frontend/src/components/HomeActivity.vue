@@ -3,12 +3,12 @@ import UiButton from './UiButton.vue'
 import { type Activity } from '../services/catalog'
 import { type HomeModule } from '../services/home-layout'
 
-defineProps<{ activity: Activity; module: HomeModule; actionLabel: string }>()
+defineProps<{ activity: Activity; module: HomeModule; actionLabel: string; slide?: boolean }>()
 const emit = defineEmits<{ (event: 'select', id: string): void }>()
 </script>
 
 <template>
-  <view class="activity-banner">
+  <view class="activity-banner" :class="{ 'activity-banner--slide': slide }">
     <image class="activity-banner__image" :src="module.image || activity.image" mode="aspectFill" />
     <view class="activity-banner__copy">
       <text class="ui-heading">{{ module.title || activity.title }}</text>
@@ -22,6 +22,8 @@ const emit = defineEmits<{ (event: 'select', id: string): void }>()
 
 <style scoped>
 .activity-banner { position: relative; overflow: hidden; border-radius: var(--radius-surface); background: var(--color-blush); }
+.activity-banner--slide { height: 100%; }
+.activity-banner--slide .activity-banner__copy { height: 100%; box-sizing: border-box; }
 .activity-banner__image { position: absolute; width: 100%; height: 100%; top: 0; left: 0; }
 .activity-banner__copy {
   position: relative;
@@ -30,5 +32,8 @@ const emit = defineEmits<{ (event: 'select', id: string): void }>()
 }
 .activity-banner__copy .ui-heading { font-size: 24px; }
 .activity-banner__copy .ui-caption { margin-top: var(--space-1); max-width: 184px; }
+.activity-banner__copy .ui-heading, .activity-banner__copy .ui-caption {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .activity-banner__action { margin-top: var(--space-2); width: 124px; }
 </style>
