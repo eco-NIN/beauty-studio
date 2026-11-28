@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { api, dayInStore, message, timeRange, type Booking, type Membership,
+import { api, dayInStore, message, timeRange, type Booking, type Customer, type Membership,
   type Service, type ServiceInput, type Slot, type Staff } from './api'
 
 const props = defineProps<{ membership: Membership }>()
-type Panel = 'bookings' | 'slots' | 'services' | 'staff'
+type Panel = 'bookings' | 'slots' | 'services' | 'staff' | 'customers'
 const tabs: { id: Panel; label: string }[] = [
-  { id: 'bookings', label: '预约列表' }, { id: 'slots', label: '门店日历' },
-  { id: 'services', label: '项目管理' }, { id: 'staff', label: '店员权限' },
+  { id: 'bookings', label: '预约与日历' }, { id: 'services', label: '项目管理' },
+  { id: 'customers', label: '顾客档案' }, { id: 'staff', label: '店员权限' },
 ]
 const active = ref<Panel>('bookings')
 const owner = computed(() => props.membership.role === 'owner')
-const availableTabs = computed(() => tabs.filter(tab => tab.id !== 'staff' || owner.value))
-const heading = computed(() => tabs.find(tab => tab.id === active.value)?.label)
+const availableTabs = computed(() => tabs.filter(tab => !['staff', 'customers'].includes(tab.id) || owner.value))
+const schedulePage = computed(() => active.value === 'bookings' || active.value === 'slots')
+const heading = computed(() => tabs.find(tab => tab.id === (schedulePage.value ? 'bookings' : active.value))?.label)
 const base = computed(() => '/manage/stores/' + props.membership.store_id)
 const date = ref('')
 const storeName = ref('')
@@ -24,6 +25,26 @@ const uploading = ref(false)
 const bookings = ref<Booking[]>([])
 const services = ref<Service[]>([])
 const staff = ref<Staff[]>([])
+const customers = ref<Customer[]>([])
+const customerQuery = ref('')
+const customerHistory = ref<Booking[]>([])
+const viewingCustomer = ref('')
+const customerLoading = ref(false)
+const grouping = ref<'time' | 'customer'>('time')
+const visibleCustomers = computed(() => {
+  const query = customerQuery.value.trim().toLowerCase()
+  return customers.value.filter(item => item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query))
+})
+const bookingGroups = computed(() => {
+  const groups = new Map<string, { id: string; title: string; records: Booking[] }>()
+  for (const item of bookings.value) {
+    const key = grouping.value === 'time' ? item.slot_id : item.customer_id
+    if (!groups.has(key)) groups.set(key, { id: key, records: [],
+      title: grouping.value === 'time' ? timeRange(item.starts_at, item.ends_at) : item.customer_name })
+    groups.get(key)?.records.push(item)
+  }
+  return [...groups.values()]
+})
 const slots = ref<Slot[]>([])
 const capacityDrafts = ref<Record<string, number>>({})
 let loadVersion = 0
@@ -31,23 +52,30 @@ let loadVersion = 0
 const editing = ref<string | null>(null)
 function emptyDraft() {
   return { name: '', description: '', cover: '', price: 0, duration_minutes: 60, active: true,
-    stepsText: '', featured_title: '', featured_description: '', featured_image: '' }
+    workflow: [] as { label: string; image: string }[], featured_enabled: false,
+    featured_title: '', featured_description: '', featured_image: '' }
 }
 const draft = ref(emptyDraft())
 const batch = ref({ starts_at: '10:00', ends_at: '12:00', capacity: 3, days: 1 })
 const staffId = ref('')
 const statusText = { scheduled: '待服务', completed: '已完成', cancelled: '已取消' }
+const stepIcons = [
+  { value: 'icon:consult', label: '◇ 咨询' }, { value: 'icon:cleanse', label: '◌ 清洁' },
+  { value: 'icon:hydrate', label: '♧ 补水' }, { value: 'icon:care', label: '✿ 护理' },
+  { value: 'icon:finish', label: '✓ 收尾' },
+]
 
 function edit(service?: Service) {
   editing.value = service?.id ?? 'new'
   draft.value = service ? { name: service.name, description: service.description, cover: service.cover,
     price: service.price_cents / 100, duration_minutes: service.duration_minutes, active: service.active,
-    stepsText: service.steps.join('\n'), featured_title: service.featured_title,
+    workflow: service.steps.map((label, index) => ({ label, image: service.step_images[index] || '' })),
+    featured_enabled: service.featured_enabled, featured_title: service.featured_title,
     featured_description: service.featured_description, featured_image: service.featured_image }
     : emptyDraft()
 }
 
-async function uploadImage(event: Event, field: 'cover' | 'featured_image') {
+async function uploadImage(event: Event, assign: (path: string) => void) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
@@ -57,9 +85,34 @@ async function uploadImage(event: Event, field: 'cover' | 'featured_image') {
   uploading.value = true
   try {
     const result = await api<{ url: string }>(base.value + '/images', 'POST', file)
-    draft.value[field] = result.url
+    assign(result.url)
   } catch (cause) { error.value = message(cause) }
   finally { uploading.value = false }
+}
+
+function moveStep(index: number, offset: number) {
+  const other = index + offset
+  const steps = draft.value.workflow
+  if (other < 0 || other >= steps.length) return
+  const moved = steps[index]
+  steps[index] = steps[other]
+  steps[other] = moved
+}
+
+async function viewCustomer(id: string) {
+  viewingCustomer.value = viewingCustomer.value === id ? '' : id
+  customerHistory.value = []
+  error.value = ''
+  customerLoading.value = !!viewingCustomer.value
+  if (!viewingCustomer.value) return
+  try {
+    const result = await api<Booking[]>(base.value + '/customers/' + id + '/bookings')
+    if (viewingCustomer.value === id) customerHistory.value = result
+  } catch (cause) {
+    if (viewingCustomer.value === id) error.value = message(cause)
+  } finally {
+    if (viewingCustomer.value === id) customerLoading.value = false
+  }
 }
 
 async function load() {
@@ -89,6 +142,9 @@ async function load() {
     } else if (panel === 'services') {
       const result = await api<Service[]>(base.value + '/services')
       if (version === loadVersion) services.value = result
+    } else if (panel === 'customers') {
+      const result = await api<Customer[]>(base.value + '/customers')
+      if (version === loadVersion) customers.value = result
     } else {
       const result = await api<Staff[]>(base.value + '/staff')
       if (version === loadVersion) staff.value = result
@@ -125,13 +181,10 @@ async function save(action: () => Promise<unknown>, confirmation: string) {
 
 function saveService() {
   if (uploading.value) return
-  const { price, stepsText, ...fields } = draft.value
-  const steps = stepsText.split('\n').map(line => line.trim()).filter(Boolean)
-  if (steps.length > 12 || steps.some(step => step.length > 100)) {
-    error.value = '最多填写 12 个步骤，每步不超过 100 字。'
-    return
-  }
-  const body: ServiceInput = { ...fields, steps, price_cents: Math.round(price * 100) }
+  const { price, workflow, ...fields } = draft.value
+  const steps = workflow.map(step => step.label.trim())
+  if (steps.some(step => !step)) { error.value = '请填写每个步骤的内容，或删除空白步骤。'; return }
+  const body: ServiceInput = { ...fields, steps, step_images: workflow.map(step => step.image), price_cents: Math.round(price * 100) }
   const id = editing.value
   void save(async () => {
     await api(base.value + '/services' + (id === 'new' ? '' : '/' + id), id === 'new' ? 'POST' : 'PUT', body)
@@ -178,17 +231,21 @@ void boot()
 
 <template>
   <main class="shell">
-    <header class="workspace-heading">
-      <div><p v-if="storeName" class="store-name">{{ storeName }}</p><h1>{{ heading }}</h1></div>
-      <label v-if="storeName && (active === 'slots' || active === 'bookings')">到店日期
-        <input v-model="date" type="date" required :disabled="saving" />
-      </label>
-    </header>
     <nav class="tabs" aria-label="管理功能">
       <button v-for="tab in availableTabs" :key="tab.id" type="button"
-        :aria-current="active === tab.id ? 'page' : undefined" :disabled="saving || uploading"
-        @click="active = tab.id; error = ''; success = ''; editing = null">{{ tab.label }}</button>
+        :aria-current="active === tab.id || (tab.id === 'bookings' && schedulePage) ? 'page' : undefined" :disabled="saving || uploading"
+        @click="active = tab.id; error = ''; success = ''; editing = null; viewingCustomer = ''">{{ tab.label }}</button>
     </nav>
+    <header class="workspace-heading">
+      <p v-if="storeName" class="store-name">{{ storeName }}</p><h1>{{ heading }}</h1>
+    </header>
+    <div v-if="storeName && schedulePage" class="schedule-tools">
+      <label>到店日期<input v-model="date" type="date" required :disabled="saving" /></label>
+      <div class="toolbar" aria-label="预约和时段">
+        <button :aria-pressed="active === 'bookings'" :disabled="saving" @click="active = 'bookings'; success = ''">查看预约</button>
+        <button :aria-pressed="active === 'slots'" :disabled="saving" @click="active = 'slots'; success = ''">时段管理</button>
+      </div>
+    </div>
     <div v-if="error" class="notice error" role="alert">
       {{ error }} <button @click="storeName ? load() : boot()">重新加载</button>
     </div>
@@ -197,19 +254,26 @@ void boot()
     <p v-else-if="storeName && !date && (active === 'bookings' || active === 'slots')" class="empty">请选择到店日期。</p>
     <template v-else-if="storeName">
       <section v-if="active === 'bookings'" aria-label="预约记录">
+        <div class="toolbar grouping" aria-label="排列预约">
+          <button :aria-pressed="grouping === 'time'" @click="grouping = 'time'">按时段</button>
+          <button :aria-pressed="grouping === 'customer'" @click="grouping = 'customer'">按顾客</button>
+        </div>
         <p v-if="!bookings.length && !error" class="empty">当天还没有预约。</p>
-        <article v-for="item in bookings" :key="item.id" class="record">
-          <div>
-            <p class="record-time">{{ timeRange(item.starts_at, item.ends_at) }}</p>
-            <h2>{{ item.service_name }}</h2>
-            <p>{{ item.customer_name }} · 编号 {{ item.id.slice(0, 8) }}</p>
-            <p v-if="item.note" class="note">{{ item.note }}</p>
-          </div>
-          <div class="record-actions">
-            <span class="status">{{ statusText[item.status] }}</span>
-            <button v-if="item.status === 'scheduled'" :disabled="saving" @click="complete(item)">标记完成</button>
-          </div>
-        </article>
+        <section v-for="group in bookingGroups" :key="group.id" class="record-group">
+          <h2>{{ group.title }}</h2>
+          <article v-for="item in group.records" :key="item.id" class="record">
+            <div>
+              <p v-if="grouping === 'customer'" class="record-time">{{ timeRange(item.starts_at, item.ends_at) }}</p>
+              <h3>{{ item.service_name }}</h3>
+              <p>{{ item.customer_name }} · 编号 {{ item.id.slice(0, 8) }}</p>
+              <p v-if="item.note" class="note">{{ item.note }}</p>
+            </div>
+            <div class="record-actions">
+              <span class="status">{{ statusText[item.status] }}</span>
+              <button v-if="item.status === 'scheduled'" :disabled="saving" @click="complete(item)">标记完成</button>
+            </div>
+          </article>
+        </section>
       </section>
 
       <section v-else-if="active === 'slots'" aria-label="开放时段">
@@ -245,18 +309,45 @@ void boot()
             <label>价格（元）<input v-model.number="draft.price" type="number" min="0" max="21474836.47" step="0.01" required /></label>
             <label>时长（分钟）<input v-model.number="draft.duration_minutes" type="number" min="1" max="1440" required /></label>
             <label>项目封面（选填）<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="uploading || saving"
-              @change="uploadImage($event, 'cover')" /></label>
+              @change="uploadImage($event, path => draft.cover = path)" /></label>
             <label class="wide">封面地址（也可填网址）<input v-model.trim="draft.cover" maxlength="500" /></label>
             <img v-if="draft.cover" :src="draft.cover" class="service-preview" alt="项目封面预览" />
             <label class="wide">项目介绍<textarea v-model="draft.description" maxlength="2000" rows="3" /></label>
-            <label class="wide">服务流程（每行一步）<textarea v-model="draft.stepsText" rows="4" /></label>
-            <label class="wide">首页主推标题（填了即主推）<input v-model.trim="draft.featured_title" maxlength="60" /></label>
-            <label class="wide">首页主推说明<textarea v-model="draft.featured_description" maxlength="200" rows="2" /></label>
-            <label>首页活动图（选填）<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="uploading || saving"
-              @change="uploadImage($event, 'featured_image')" /></label>
-            <img v-if="draft.featured_image" :src="draft.featured_image" class="service-preview" alt="首页活动图预览" />
             <label class="checkbox"><input v-model="draft.active" type="checkbox" /> 上架展示</label>
           </div>
+          <fieldset class="editor-section">
+            <legend>服务流程</legend>
+            <div v-for="(step, index) in draft.workflow" :key="index" class="workflow-step">
+              <span class="step-index">第 {{ index + 1 }} 步</span>
+              <label>步骤内容<input v-model.trim="step.label" required maxlength="100" /></label>
+              <label>流程图标<select :value="step.image.startsWith('icon:') ? step.image : ''"
+                @change="step.image = ($event.target as HTMLSelectElement).value">
+                <option value="">{{ step.image && !step.image.startsWith('icon:') ? '已上传图片' : '不使用图标' }}</option>
+                <option v-for="icon in stepIcons" :key="icon.value" :value="icon.value">{{ icon.label }}</option>
+              </select></label>
+              <label>流程图片<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="saving || uploading"
+                @change="uploadImage($event, path => step.image = path)" /></label>
+              <img v-if="step.image && !step.image.startsWith('icon:')" :src="step.image" class="service-preview" alt="流程图片预览" />
+              <div class="toolbar">
+                <button v-if="step.image" type="button" :disabled="uploading" @click="step.image = ''">清除图片或图标</button>
+                <button type="button" :disabled="index === 0 || uploading" @click="moveStep(index, -1)">上移</button>
+                <button type="button" :disabled="index === draft.workflow.length - 1 || uploading" @click="moveStep(index, 1)">下移</button>
+                <button type="button" :disabled="uploading" @click="draft.workflow.splice(index, 1)">删除步骤</button>
+              </div>
+            </div>
+            <button type="button" :disabled="draft.workflow.length >= 12 || uploading" @click="draft.workflow.push({ label: '', image: '' })">添加步骤</button>
+          </fieldset>
+          <fieldset class="editor-section">
+            <legend>首页展示</legend>
+            <label class="checkbox"><input v-model="draft.featured_enabled" type="checkbox" /> 设为首页主推</label>
+            <template v-if="draft.featured_enabled">
+              <label>首页主推标题（选填）<input v-model.trim="draft.featured_title" maxlength="60" /></label>
+              <label>首页主推说明<textarea v-model="draft.featured_description" maxlength="200" rows="2" /></label>
+              <label>首页活动图（选填）<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="uploading || saving"
+                @change="uploadImage($event, path => draft.featured_image = path)" /></label>
+              <img v-if="draft.featured_image" :src="draft.featured_image" class="service-preview" alt="首页活动图预览" />
+            </template>
+          </fieldset>
           <div class="toolbar">
             <button class="primary" :disabled="saving || uploading">{{ uploading ? '正在上传图片…' : '保存项目' }}</button>
             <button type="button" :disabled="saving || uploading" @click="editing = null">取消</button>
@@ -267,10 +358,33 @@ void boot()
           <div><h2>{{ item.name }}</h2><p>¥{{ (item.price_cents / 100).toFixed(2) }} · {{ item.duration_minutes }} 分钟</p></div>
           <div class="record-actions">
             <span class="status">{{ item.active ? '已上架' : '未上架' }}</span>
-            <span v-if="item.active && item.featured_title" class="status">首页主推</span>
+            <span v-if="item.active && item.featured_enabled" class="status">首页主推</span>
             <button v-if="owner" :disabled="saving" @click="edit(item)">编辑</button>
           </div>
         </article>
+      </section>
+
+      <section v-else-if="active === 'customers'" aria-label="顾客档案">
+        <label class="customer-search">搜索顾客<input v-model="customerQuery" placeholder="输入姓名或账号 ID" /></label>
+        <p v-if="!visibleCustomers.length && !error" class="empty">暂无匹配顾客。</p>
+        <div v-for="item in visibleCustomers" :key="item.id">
+          <article class="record">
+            <div><h2>{{ item.name }}</h2><p class="note">账号 ID：{{ item.id }}</p>
+              <p>首次登记 {{ item.joined_at.slice(0, 10) }} · {{ item.booking_count }} 条预约</p>
+              <p v-if="item.latest_booking">最近预约日期 {{ item.latest_booking.slice(0, 10) }}</p>
+            </div>
+            <button :aria-expanded="viewingCustomer === item.id" @click="viewCustomer(item.id)">
+              {{ viewingCustomer === item.id ? '收起预约' : '查看预约' }}
+            </button>
+          </article>
+          <div v-if="viewingCustomer === item.id" class="customer-history">
+            <p v-if="customerLoading">正在读取预约…</p>
+            <p v-else-if="!customerHistory.length">暂无预约记录。</p>
+            <ul v-else><li v-for="record in customerHistory" :key="record.id">
+              {{ record.starts_at.slice(0, 10) }} · {{ timeRange(record.starts_at, record.ends_at) }} · {{ record.service_name }} · {{ statusText[record.status] }}
+            </li></ul>
+          </div>
+        </div>
       </section>
 
       <section v-else aria-label="店员账号">

@@ -26,16 +26,29 @@ def verify_manager_page(origin, client, slug, owner_headers, customer, customer_
             code = code_text.inner_text().replace(" ", "")
             result = client.post("/api/auth/manager/approve", json={"code": code}, headers=owner_headers)
             assert result.status_code == 204, result.text
-            expect(page.get_by_role("heading", name="预约列表")).to_be_visible()
+            expect(page.get_by_role("heading", name="预约与日历")).to_be_visible()
             expect(page.get_by_text("当天还没有预约。")).to_be_visible()
 
             page.get_by_role("button", name="项目管理").click()
             page.get_by_role("button", name="新增项目").click()
             page.get_by_label("项目名称").fill("验收护理")
             page.get_by_label("价格（元）").fill("298")
-            page.get_by_label("服务流程（每行一步）").fill("清洁\n保湿")
-            page.get_by_label("首页主推标题（填了即主推）").fill("冬日护理")
             png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPioAAAAASUVORK5CYII=")
+            thumbnail = {"name": "step.png", "mimeType": "image/png", "buffer": png}
+            page.get_by_role("button", name="添加步骤").click()
+            page.get_by_role("button", name="添加步骤").click()
+            first, second = (page.locator(".workflow-step").nth(index) for index in range(2))
+            first.get_by_label("步骤内容").fill("保湿")
+            first.get_by_label("流程图片").set_input_files(thumbnail)
+            expect(first.get_by_alt_text("流程图片预览")).to_be_visible()
+            second.get_by_label("步骤内容").fill("清洁")
+            second.get_by_label("流程图标").select_option("icon:cleanse")
+            second.get_by_role("button", name="上移").click()
+            expect(first.get_by_label("步骤内容")).to_have_value("清洁")
+            expect(page.get_by_label("首页活动图（选填）")).to_have_count(0)
+            page.get_by_label("设为首页主推").check()
+            expect(page.get_by_label("首页活动图（选填）")).to_be_visible()
+            page.get_by_label("首页主推标题（选填）").fill("冬日护理")
             page.get_by_label("项目封面（选填）").set_input_files({"name": "cover.png", "mimeType": "image/png", "buffer": png})
             expect(page.get_by_alt_text("项目封面预览")).to_be_visible()
             page.get_by_role("button", name="保存项目").click()
@@ -44,16 +57,19 @@ def verify_manager_page(origin, client, slug, owner_headers, customer, customer_
             service = catalog[0]
             assert service["name"] == "验收护理" and service["price_cents"] == 29800
             assert service["steps"] == ["清洁", "保湿"] and service["featured_title"] == "冬日护理"
+            assert service["featured_enabled"] and service["step_images"][0] == "icon:cleanse"
+            assert client.get(service["step_images"][1]).content == png
             cover = client.get(service["cover"])
             assert cover.status_code == 200 and cover.content == png
 
-            page.get_by_role("button", name="门店日历").click()
+            page.get_by_role("button", name="预约与日历").click()
+            page.get_by_role("button", name="时段管理").click()
             field = page.get_by_label("到店日期")
             field.fill("")
             expect(page.get_by_text("请选择到店日期。")).to_be_visible()
             expect(field).to_be_visible()
-            today = client.get(f"/api/stores/{slug}").json()["today"]
-            future = (date.fromisoformat(today) + timedelta(days=2)).isoformat()
+            store = client.get(f"/api/stores/{slug}").json()
+            future = (date.fromisoformat(store["today"]) + timedelta(days=2)).isoformat()
             field.fill(future)
             editor = page.locator(".editor")
             editor.get_by_label("接待上限").fill("2")
@@ -73,22 +89,41 @@ def verify_manager_page(origin, client, slug, owner_headers, customer, customer_
             booked = client.post(bookings_url, json=draft, headers=customer_headers)
             assert booked.status_code == 201, booked.text
             booking_id = booked.json()["id"]
-            page.get_by_role("button", name="预约列表").click()
+            page.get_by_role("button", name="查看预约").click()
             record = page.get_by_role("article").filter(has_text=booking_id[:8])
             expect(record).to_contain_text("验收护理")
             expect(record).to_contain_text("待服务")
+            expect(page.locator(".record-group > h2")).to_contain_text("10:00")
+            page.get_by_role("button", name="按顾客").click()
+            expect(page.locator(".record-group > h2")).to_contain_text(customer["profile"]["name"])
+            page.get_by_role("button", name="顾客档案").click()
+            page.get_by_label("搜索顾客").fill(customer["profile"]["id"])
+            expect(page.get_by_role("article")).to_contain_text(customer["profile"]["id"])
+            page.get_by_role("button", name="查看预约").click()
+            expect(page.locator(".customer-history")).to_contain_text("验收护理")
+            page.get_by_role("button", name="预约与日历").click()
             result = client.post(f"{bookings_url}/{booking_id}/cancel", headers=customer_headers)
             assert result.status_code == 200, result.text
             page.reload()
             page.get_by_label("到店日期").fill(future)
             expect(record).to_contain_text("已取消")
 
-            draft["request_id"] = str(uuid4())
+            assert client.post(
+                f"/api/manage/stores/{store['id']}/slots",
+                json={"dates": [future], "starts_at": "14:00", "ends_at": "16:00", "capacity": 2},
+                headers=owner_headers,
+            ).status_code == 201
+            later_slot = client.get(f"/api/stores/{slug}/slots?first={future}&last={future}").json()[1]
+            draft.update(request_id=str(uuid4()), slot_id=later_slot["id"])
             second_booking = client.post(bookings_url, json=draft, headers=customer_headers)
             assert second_booking.status_code == 201, second_booking.text
             second_id = second_booking.json()["id"]
-            page.get_by_role("button", name="门店日历").click()
-            page.get_by_role("button", name="预约列表").click()
+            page.get_by_role("button", name="时段管理").click()
+            page.get_by_role("button", name="查看预约").click()
+            expect(page.locator(".record-group > h2")).to_have_text(["10:00–12:00", "14:00–16:00"])
+            page.get_by_role("button", name="按顾客").click()
+            expect(page.locator(".record-group")).to_have_count(1)
+            expect(page.locator(".record-group article")).to_have_count(2)
             second_record = page.get_by_role("article").filter(has_text=second_id[:8])
             second_record.get_by_role("button", name="标记完成").click()
             expect(second_record).to_contain_text("已完成")

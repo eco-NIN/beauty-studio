@@ -57,6 +57,7 @@ class AuthTests(unittest.TestCase):
                 connection.execute(text("DELETE FROM services WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_images WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_memberships WHERE store_id = :id"), {"id": self.store})
+                connection.execute(text("DELETE FROM store_customers WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM stores WHERE id = :id"), {"id": self.store})
             users = connection.execute(text(
                 "DELETE FROM login_identities WHERE namespace = :namespace RETURNING user_id"
@@ -157,7 +158,7 @@ class AuthTests(unittest.TestCase):
         manage = f"/api/manage/stores/{self.store}"
         public = f"/api/stores/{self.namespace}"
         service = {"name": "护理", "duration_minutes": 60, "price_cents": 29800,
-                   "steps": ["清洁", "保湿"], "featured_title": "冬日护理"}
+                   "steps": ["清洁", "保湿"], "step_images": ["icon:cleanse", ""], "featured_title": "冬日护理"}
         result = self.client.post(f"{manage}/services", json=service, headers=headers)
         self.assertEqual(result.status_code, 201, result.text)
         service_id = result.json()["id"]
@@ -165,8 +166,14 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.client.get(f"{public}/services").json()[0]["steps"], ["清洁", "保湿"])
         replacement = self.client.post(f"{manage}/services", json={**service, "name": "新护理"}, headers=headers)
         self.assertEqual(replacement.status_code, 201, replacement.text)
-        featured = [row for row in self.client.get(f"{public}/services").json() if row["featured_title"]]
-        self.assertEqual([row["id"] for row in featured], [replacement.json()["id"]])
+        featured = [row for row in self.client.get(f"{public}/services").json() if row["featured_enabled"]]
+        self.assertEqual({row["id"] for row in featured}, {service_id, replacement.json()["id"]})
+        self.assertTrue(all(row["step_images"] == ["icon:cleanse", ""] for row in featured))
+        disabled = self.client.put(f"{manage}/services/{service_id}",
+                                   json={**service, "featured_enabled": False}, headers=headers)
+        self.assertEqual(disabled.status_code, 200, disabled.text)
+        self.assertFalse(disabled.json()["featured_enabled"])
+        self.assertEqual(disabled.json()["featured_title"], "冬日护理")
         self.client.put(f"{manage}/services/{replacement.json()['id']}",
                         json={**service, "active": False}, headers=headers)
         result = self.client.put(f"{manage}/services/{service_id}",
@@ -186,6 +193,23 @@ class AuthTests(unittest.TestCase):
                                  json={"capacity": 2, "is_open": False}, headers=headers)
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(self.client.get(slots_url).json()[0]["status"], "closed")
+
+    def test_customer_directory_is_store_scoped_and_owner_only(self) -> None:
+        owner, customer, outsider = (self.login(name) for name in ("owner", "customer", "outsider"))
+        self.create_store(owner["profile"]["id"])
+        customer_headers = self.headers(customer)
+        owner_headers = self.headers(owner)
+        directory = f"/api/manage/stores/{self.store}/customers"
+        result = self.client.post("/api/auth/me/name", json={"name": "王晓", "store_slug": self.namespace},
+                                   headers=customer_headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        customer_id = customer["profile"]["id"]
+        entries = self.client.get(directory, headers=owner_headers).json()
+        self.assertEqual([(row["id"], row["name"]) for row in entries], [(customer_id, "王晓")])
+        self.assertEqual(self.client.get(directory, headers=customer_headers).status_code, 403)
+        self.assertEqual(self.client.get(f"{directory}/{customer_id}/bookings", headers=owner_headers).json(), [])
+        outsider_id = outsider["profile"]["id"]
+        self.assertEqual(self.client.get(f"{directory}/{outsider_id}/bookings", headers=owner_headers).status_code, 404)
 
     def test_booking_capacity_retry_and_customer_isolation(self) -> None:
         owner, first, second = (self.login(name) for name in ("owner", "first", "second"))

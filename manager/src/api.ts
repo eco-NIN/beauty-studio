@@ -3,16 +3,18 @@ export type Profile = { id: string; name: string; memberships: Membership[] }
 export type ServiceInput = {
   name: string; description: string; cover: string; price_cents: number; duration_minutes: number; active: boolean
   steps: string[]; featured_title: string; featured_description: string; featured_image: string
+  featured_enabled: boolean; step_images: string[]
 }
 export type Service = ServiceInput & { id: string }
 export type Slot = {
   id: string; starts_at: string; ends_at: string; booked: number; capacity: number; is_open: boolean; upcoming: boolean
 }
 export type Booking = {
-  id: string; customer_name: string; service_name: string; starts_at: string; ends_at: string; note: string;
+  id: string; slot_id: string; customer_id: string; customer_name: string; service_name: string; starts_at: string; ends_at: string; note: string;
   status: 'scheduled' | 'completed' | 'cancelled'
 }
 export type Staff = { id: string; name: string }
+export type Customer = Staff & { joined_at: string; latest_booking: string | null; booking_count: number }
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message) }

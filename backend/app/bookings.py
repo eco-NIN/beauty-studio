@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.access import require_store_role
-from app.auth import Session, current_session
+from app.auth import Session, current_session, enroll_store_customer
 from app.catalog import MANAGE, STORE, day_bounds, find_store
 from app.database import get_engine
 
@@ -141,6 +141,7 @@ def create_booking(slug: str, body: BookingCreate, session: Session = Depends(cu
             RETURNING id
         """), {**service, "store": store["id"], "user": session.user_id,
                "slot": body.slot_id, "note": body.note})
+        enroll_store_customer(connection, slug, session.user_id)
         return remember_request(connection, session.user_id, body.request_id, booking_result(connection, booking_id))
 
 
@@ -212,12 +213,49 @@ def managed_bookings(store_id: UUID, first: date, last: date,
     with get_engine().begin() as connection:
         require_store_role(connection, store_id, session.user_id)
         zone = ZoneInfo(connection.scalar(text("SELECT timezone FROM stores WHERE id = :store"), {"store": store_id}))
-        query = SELECT_BOOKINGS.replace("SELECT b.id", "SELECT u.display_name AS customer_name, b.id", 1)
+        query = SELECT_BOOKINGS.replace("SELECT b.id", "SELECT u.display_name AS customer_name, b.user_id AS customer_id, b.id", 1)
         rows = connection.execute(text(query + """
             JOIN users u ON u.id = b.user_id
             WHERE b.store_id = :store AND s.starts_at >= :first AND s.starts_at < :end
             ORDER BY s.starts_at, b.updated_at DESC, b.id
         """), {"store": store_id, **day_bounds(first, last, zone)}).mappings().all()
+        return [{**serialize(row), "customer_id": str(row["customer_id"])} for row in rows]
+
+
+@router.get(MANAGE + "/customers")
+def store_customers(store_id: UUID, session: Session = Depends(current_session)) -> list[dict]:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id, owner_only=True)
+        rows = connection.execute(text("""
+            SELECT u.id, u.display_name AS name, c.joined_at,
+                   count(b.id) AS booking_count, max(s.starts_at) AS latest_booking
+            FROM store_customers c JOIN users u ON u.id = c.user_id
+            LEFT JOIN bookings b ON b.store_id = c.store_id AND b.user_id = c.user_id
+            LEFT JOIN store_slots s ON s.id = b.slot_id
+            WHERE c.store_id = :store AND NOT EXISTS (
+                SELECT 1 FROM store_memberships m WHERE m.store_id = c.store_id AND m.user_id = c.user_id
+            )
+            GROUP BY u.id, c.joined_at ORDER BY c.joined_at DESC, u.id
+        """), {"store": store_id}).mappings().all()
+        zone = ZoneInfo(connection.scalar(text("SELECT timezone FROM stores WHERE id = :store"), {"store": store_id}))
+        return [{**row, "joined_at": row["joined_at"].astimezone(zone),
+                 "latest_booking": row["latest_booking"].astimezone(zone) if row["latest_booking"] else None}
+                for row in rows]
+
+
+@router.get(MANAGE + "/customers/{customer_id}/bookings")
+def customer_bookings(store_id: UUID, customer_id: UUID, session: Session = Depends(current_session)) -> list[dict]:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id, owner_only=True)
+        customer = connection.scalar(text("""
+            SELECT user_id FROM store_customers WHERE store_id = :store AND user_id = :user
+        """), {"store": store_id, "user": customer_id})
+        if customer is None:
+            raise HTTPException(404, "顾客不在此门店。")
+        rows = connection.execute(text(SELECT_BOOKINGS + """
+            WHERE b.store_id = :store AND b.user_id = :user
+            ORDER BY s.starts_at DESC, b.id LIMIT 50
+        """), {"store": store_id, "user": customer_id}).mappings().all()
         return [serialize(row) for row in rows]
 
 

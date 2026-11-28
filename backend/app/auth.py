@@ -28,10 +28,12 @@ class Session:
 
 class WechatLogin(BaseModel):
     code: str = Field(min_length=1, max_length=256)
+    store_slug: str | None = Field(default=None, max_length=120)
 
 
 class ProfileName(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    store_slug: str | None = Field(default=None, max_length=120)
 
     @field_validator("name")
     @classmethod
@@ -86,6 +88,15 @@ def get_profile(connection: Connection, user_id: UUID) -> dict:
     return {**user, "memberships": [dict(row) for row in memberships]}
 
 
+def enroll_store_customer(connection: Connection, slug: str | None, user_id: UUID) -> None:
+    if slug:
+        connection.execute(text("""
+            INSERT INTO store_customers (store_id, user_id)
+            SELECT id, :user FROM stores WHERE slug = :slug
+            ON CONFLICT (store_id, user_id) DO NOTHING
+        """), {"slug": slug, "user": user_id})
+
+
 def verified_wechat_identity(code: str) -> tuple[str, str]:
     app_id, secret = environ.get("WECHAT_APP_ID"), environ.get("WECHAT_APP_SECRET")
     if not app_id or not secret:
@@ -125,8 +136,10 @@ def wechat_login(body: WechatLogin) -> dict:
                 INSERT INTO login_identities (provider, namespace, subject, user_id)
                 VALUES ('wechat', :namespace, :subject, :user)
             """), {**identity, "user": user_id})
-        return {"token": create_session(connection, user_id, "mini_program"),
-                "profile": get_profile(connection, user_id)}
+        profile = get_profile(connection, user_id)
+        if not profile["needs_name"]:
+            enroll_store_customer(connection, body.store_slug, user_id)
+        return {"token": create_session(connection, user_id, "mini_program"), "profile": profile}
 
 
 @router.get("/me")
@@ -141,6 +154,8 @@ def update_name(body: ProfileName, session: Session = Depends(current_session)) 
         connection.execute(text("""
             UPDATE users SET real_name = :name, display_name = :name WHERE id = :id
         """), {"name": body.name, "id": session.user_id})
+        if session.channel == "mini_program":
+            enroll_store_customer(connection, body.store_slug, session.user_id)
         return get_profile(connection, session.user_id)
 
 

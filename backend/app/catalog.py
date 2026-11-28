@@ -4,7 +4,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -16,7 +16,7 @@ router = APIRouter(tags=["catalog and availability"])
 STORE = "/api/stores/{slug}"
 MANAGE = "/api/manage/stores/{store_id}"
 SERVICE_COLUMNS = ("id, name, description, cover, price_cents, duration_minutes, active, "
-                   "steps, featured_title, featured_description, featured_image")
+                   "steps, step_images, featured_enabled, featured_title, featured_description, featured_image")
 
 
 class ServiceInput(BaseModel):
@@ -34,6 +34,16 @@ class ServiceInput(BaseModel):
     featured_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     featured_description: str = Field(default="", max_length=200)
     featured_image: str = Field(default="", max_length=500)
+    featured_enabled: bool | None = None
+    step_images: list[Annotated[str, StringConstraints(max_length=500)]] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def match_step_images(self):
+        if self.step_images and len(self.step_images) != len(self.steps):
+            raise ValueError("服务步骤和图片数量不一致。")
+        if self.featured_enabled is None:
+            self.featured_enabled = bool(self.featured_title)
+        return self
 
 
 class SlotBatch(BaseModel):
@@ -128,12 +138,11 @@ def managed_services(store_id: UUID, session: Session = Depends(current_session)
 def create_service(store_id: UUID, body: ServiceInput, session: Session = Depends(current_session)) -> dict:
     with get_engine().begin() as connection:
         require_store_role(connection, store_id, session.user_id, owner_only=True)
-        clear_previous_feature(connection, store_id, body)
         row = connection.execute(text(f"""
             INSERT INTO services (store_id, name, description, cover, price_cents, duration_minutes, active,
-                                  steps, featured_title, featured_description, featured_image)
+                                  steps, step_images, featured_enabled, featured_title, featured_description, featured_image)
             VALUES (:store, :name, :description, :cover, :price_cents, :duration_minutes, :active,
-                    :steps, :featured_title, :featured_description, :featured_image)
+                    :steps, :step_images, :featured_enabled, :featured_title, :featured_description, :featured_image)
             RETURNING {SERVICE_COLUMNS}
         """), {"store": store_id, **body.model_dump()}).mappings().one()
         return dict(row)
@@ -144,27 +153,17 @@ def update_service(store_id: UUID, service_id: UUID, body: ServiceInput,
                    session: Session = Depends(current_session)) -> dict:
     with get_engine().begin() as connection:
         require_store_role(connection, store_id, session.user_id, owner_only=True)
-        clear_previous_feature(connection, store_id, body, service_id)
         row = connection.execute(text(f"""
             UPDATE services SET name = :name, description = :description, cover = :cover,
                 price_cents = :price_cents, duration_minutes = :duration_minutes, active = :active,
-                steps = :steps, featured_title = :featured_title, featured_description = :featured_description,
+                steps = :steps, step_images = :step_images, featured_enabled = :featured_enabled,
+                featured_title = :featured_title, featured_description = :featured_description,
                 featured_image = :featured_image
             WHERE store_id = :store AND id = :id RETURNING {SERVICE_COLUMNS}
         """), {"store": store_id, "id": service_id, **body.model_dump()}).mappings().one_or_none()
         if row is None:
             raise HTTPException(404, "门店项目不存在。")
         return dict(row)
-
-
-def clear_previous_feature(connection: Connection, store_id: UUID, body: ServiceInput, keep: UUID | None = None):
-    if not body.active or not body.featured_title:
-        return
-    connection.execute(text("SELECT id FROM stores WHERE id = :id FOR UPDATE"), {"id": store_id})
-    connection.execute(text("""
-        UPDATE services SET featured_title = '' WHERE store_id = :store AND active AND featured_title <> ''
-        AND (CAST(:keep AS uuid) IS NULL OR id <> :keep)
-    """), {"store": store_id, "keep": keep})
 
 
 @router.get(MANAGE + "/slots")

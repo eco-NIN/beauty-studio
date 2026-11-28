@@ -62,7 +62,7 @@ export async function signInWithWechat() {
       fail() { reject(new Error('微信登录暂时不可用，请重试。')) },
     })
   })
-  const result = await api<StoredSession>('/auth/wechat', 'POST', { code })
+  const result = await api<StoredSession>('/auth/wechat', 'POST', { code, store_slug: storeSlug })
   uni.setStorageSync(sessionKey, result)
   return publicProfile(result.profile)
 }
@@ -83,7 +83,7 @@ export async function refreshApiProfile() {
 
 export async function saveRealName(name: string) {
   const current = session()
-  const profile = await api<ApiProfile>('/auth/me/name', 'POST', { name }, true)
+  const profile = await api<ApiProfile>('/auth/me/name', 'POST', { name, store_slug: storeSlug }, true)
   if (!current || session()?.token !== current.token) throw new ApiError(401, '请重新登录。')
   uni.setStorageSync(sessionKey, { token: current.token, profile })
   return publicProfile(profile)

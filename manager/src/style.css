@@ -9,10 +9,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1, h2, p { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 h1, .brand { font-family: "Songti SC", SimSun, serif; }
 h1 { font-size: clamp(29px, 5vw, 42px); line-height: 1.2; }
-h2 { font-size: 17px; }
+h2, h3 { font-size: 17px; }
 p, small, label { line-height: 1.55; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, input, select, textarea { min-height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--surface); }
@@ -25,7 +25,19 @@ button:disabled { opacity: .55; cursor: default; }
 .brand { font-size: 25px; color: var(--accent); font-weight: 700; }
 .brand small { margin-left: 10px; font-size: 14px; font-weight: 400; }
 .shell { width: min(100% - 32px, 1000px); margin: 32px auto 56px; }
-.workspace-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+.workspace-heading { margin-bottom: 16px; }
+.schedule-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 20px; }
+button[aria-pressed="true"] { background: #f2e5d9; border-color: var(--accent); font-weight: 650; }
+.grouping { margin-bottom: 12px; }
+.record-group { padding-top: 12px; }
+.record-group > h2 { color: var(--accent); margin-bottom: 2px; }
+.customer-search { max-width: 340px; }
+.customer-history { padding: 8px 12px; color: var(--muted); }
+.editor-section { width: 100%; min-width: 0; display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.editor-section > legend { font-weight: 650; }
+.workflow-step { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.workflow-step label { min-width: 0; }
+.step-index { color: var(--accent); font-weight: 600; }
 .store-name { color: var(--muted); margin-bottom: 4px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: 24px 0; }
 .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; }
@@ -33,7 +45,7 @@ button:disabled { opacity: .55; cursor: default; }
 .toolbar, .record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .record { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 17px 4px; border-bottom: 1px solid var(--line); }
 .record p { color: var(--muted); }
-.record p + p, .record h2 + p { margin-top: 4px; }
+.record p + p, .record h2 + p, .record h3 + p { margin-top: 4px; }
 .record-time { font-variant-numeric: tabular-nums; }
 .record .note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .status { display: inline-block; border-radius: 999px; background: #f2e5d9; color: var(--accent); padding: 4px 10px; font-size: 13px; }
