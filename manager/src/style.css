@@ -24,7 +24,7 @@
   --space-5: 24px;
   --space-6: 32px;
   --radius-control: 6px;
-  --page-width: 1120px;
+  --page-width: 1280px;
   --gutter: clamp(16px, 5vw, 64px);
 }
 * { box-sizing: border-box; }
@@ -149,10 +149,11 @@ button:disabled { opacity: .55; cursor: default; }
 .workspace-heading::after {
   position: absolute;
   z-index: -1;
-  inset: -24px 0 0 auto;
-  width: min(42%, 420px);
-  background: url("./assets/brand-silk.jpg") 70% 16% / cover;
-  mask-image: linear-gradient(90deg, transparent, black 60%), linear-gradient(180deg, black 55%, transparent);
+  inset: -28px calc(-1 * min(var(--gutter), 56px)) -14px auto;
+  width: min(78%, 780px);
+  background: url("./assets/brand-silk.jpg") right 19% / cover;
+  mask-image: linear-gradient(90deg, transparent, black 76%),
+    linear-gradient(180deg, transparent, black 23%, black 68%, transparent);
   mask-composite: intersect;
   opacity: .48;
   pointer-events: none;
@@ -339,3 +340,12 @@ label.checkbox { display: flex; align-items: center; gap: var(--space-2); min-he
   .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tabs button { justify-self: start; }
 }
+
+.slot-record { justify-content: flex-start; }
+.slot-record > div:first-child { min-width: min(100%, 210px); }
+.slot-record--saved { background: linear-gradient(90deg, var(--tint), transparent 78%); }
+.record .saved-label { color: var(--positive); }
+.record-history, .booking-change { flex-basis: 100%; }
+.record-history { white-space: pre-wrap; overflow-wrap: anywhere; }
+.booking-change { margin: 0; }
+.booking-change label { width: min(100%, 560px); }

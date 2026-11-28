@@ -7,10 +7,10 @@ export type ServiceInput = {
 }
 export type Service = ServiceInput & { id: string }
 export type Slot = {
-  id: string; starts_at: string; ends_at: string; booked: number; capacity: number; is_open: boolean; upcoming: boolean
+  id: string; starts_at: string; ends_at: string; booked: number; capacity: number; is_open: boolean; upcoming: boolean; ended: boolean
 }
 export type Booking = {
-  id: string; slot_id: string; customer_id: string; customer_name: string; service_name: string; starts_at: string; ends_at: string; note: string;
+  id: string; slot_id: string; customer_id: string; customer_name: string; service_name: string; starts_at: string; ends_at: string; note: string; arrive_by?: string | null;
   status: 'scheduled' | 'completed' | 'cancelled'
 }
 type AccountIdentity = { id: string; name: string }

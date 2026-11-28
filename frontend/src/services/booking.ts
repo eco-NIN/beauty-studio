@@ -20,6 +20,8 @@ export interface Slot {
   remaining: number
   therapistIds: readonly string[]
   status?: 'available' | 'full' | 'closed'
+  inProgress?: boolean
+  closedReason?: string
 }
 
 export interface BookingDraft {
@@ -43,6 +45,8 @@ export interface Booking {
   status: BookingStatus
   note: string
   startsAt?: string
+  arriveBy?: string
+  changesUntil?: string
 }
 
 type Ledger = { bookings: Booking[]; requests: Record<string, Booking> }
@@ -211,7 +215,7 @@ function availability(date: string, service: Service | undefined, entries: Booki
 }
 
 export async function listSlots(date: string, projectId: string, editingId?: string): Promise<readonly Slot[]> {
-  if (backendEnabled) return liveSlots(date)
+  if (backendEnabled) return liveSlots(date, projectId)
   if (!demoEnabled) return []
   await request()
   if (scenario === 'empty') return []

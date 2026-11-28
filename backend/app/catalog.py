@@ -11,6 +11,7 @@ from sqlalchemy.engine import Connection
 from app.access import require_store_role
 from app.auth import Session, current_session
 from app.database import get_engine
+from app.schedule import arrival_time, record_schedule_event
 
 router = APIRouter(tags=["catalog and availability"])
 STORE = "/api/stores/{slug}"
@@ -84,8 +85,8 @@ def slot_rows(connection: Connection, store, first: date, last: date) -> list[di
     zone = ZoneInfo(store["timezone"])
     rows = connection.execute(text("""
         SELECT s.id, s.starts_at, s.ends_at, s.capacity, s.is_open,
-            (SELECT count(*) FROM bookings b WHERE b.slot_id = s.id AND b.status <> 'cancelled') AS booked,
-            s.starts_at > now() AS upcoming
+            (SELECT count(*) FROM bookings b WHERE b.slot_id = s.id AND b.status = 'scheduled') AS booked,
+            s.starts_at > now() AS upcoming, s.ends_at <= now() AS ended
         FROM store_slots s
         WHERE s.store_id = :store AND s.starts_at >= :first AND s.starts_at < :end
         ORDER BY s.starts_at
@@ -112,16 +113,30 @@ def public_services(slug: str) -> list[dict]:
 
 
 @router.get(STORE + "/slots")
-def public_slots(slug: str, first: date, last: date) -> list[dict]:
+def public_slots(slug: str, first: date, last: date, service_id: UUID | None = None) -> list[dict]:
     with get_engine().connect() as connection:
-        rows = slot_rows(connection, find_store(connection, slug), first, last)
-        return [{
-            "id": row["id"], "starts_at": row["starts_at"], "ends_at": row["ends_at"],
-            "status": "closed" if not row["is_open"] or not row["upcoming"]
-                else "full" if row["capacity"] <= row["booked"] else "available",
-            "remaining": max(0, row["capacity"] - row["booked"])
-                if row["is_open"] and row["upcoming"] else 0,
-        } for row in rows]
+        store = find_store(connection, slug)
+        duration = 0
+        if service_id is not None:
+            duration = connection.scalar(text("""
+                SELECT duration_minutes FROM services WHERE store_id = :store AND id = :service
+            """), {"store": store["id"], "service": service_id})
+            if duration is None:
+                raise HTTPException(404, "该项目目前不可预约。")
+        now = connection.scalar(text("SELECT now()"))
+        result = []
+        for row in slot_rows(connection, store, first, last):
+            in_progress = not row["upcoming"] and not row["ended"]
+            fits = arrival_time(row["starts_at"], now) + timedelta(minutes=duration) <= row["ends_at"]
+            accepting = row["is_open"] and not row["ended"] and fits
+            remaining = max(0, row["capacity"] - row["booked"]) if accepting else 0
+            result.append({
+                "id": row["id"], "starts_at": row["starts_at"], "ends_at": row["ends_at"],
+                "status": ("available" if remaining else "full") if accepting else "closed",
+                "remaining": remaining, "in_progress": in_progress,
+                "closed_reason": "时间不足" if row["is_open"] and not row["ended"] and not fits else None,
+            })
+        return result
 
 
 @router.get(MANAGE + "/services")
@@ -197,10 +212,13 @@ def create_slots(store_id: UUID, body: SlotBatch, session: Session = Depends(cur
                 SELECT 1 FROM store_slots WHERE store_id = :store AND starts_at < :end AND ends_at > :start LIMIT 1
             """), params):
                 raise HTTPException(409, f"{day.isoformat()} 的时段与现有设置重叠。")
-            created.append(connection.scalar(text("""
+            slot_id = connection.scalar(text("""
                 INSERT INTO store_slots (store_id, starts_at, ends_at, capacity)
                 VALUES (:store, :start, :end, :capacity) RETURNING id
-            """), params))
+            """), params)
+            created.append(slot_id)
+            record_schedule_event(connection, store_id, session.user_id, slot_id, "slot_created",
+                                  {"starts_at": start, "ends_at": end, "capacity": body.capacity})
         return {"ids": created}
 
 
@@ -211,19 +229,36 @@ def update_slot(store_id: UUID, slot_id: UUID, body: SlotUpdate,
         require_store_role(connection, store_id, session.user_id, owner_only=True)
         params = {"store": store_id, "id": slot_id, **body.model_dump()}
         slot = connection.execute(text("""
-            SELECT id, starts_at > clock_timestamp() AS upcoming FROM store_slots
+            SELECT id, capacity, is_open, starts_at, ends_at FROM store_slots
             WHERE store_id = :store AND id = :id FOR UPDATE
         """), params).mappings().one_or_none()
         if slot is None:
             raise HTTPException(404, "门店时段不存在。")
-        if not slot["upcoming"]:
-            raise HTTPException(409, "该时段已开始。")
+        now = connection.scalar(text("SELECT clock_timestamp()"))
+        if slot["ends_at"] <= now:
+            raise HTTPException(409, "该时段已结束。")
         booked = connection.scalar(text("""
-            SELECT count(*) FROM bookings WHERE slot_id = :id AND status <> 'cancelled'
+            SELECT count(*) FROM bookings WHERE slot_id = :id AND status = 'scheduled'
         """), params)
         if body.capacity < booked:
             raise HTTPException(409, "接待上限不能低于已有预约数。")
         connection.execute(text("""
             UPDATE store_slots SET capacity = :capacity, is_open = :is_open WHERE id = :id
         """), params)
+        before = {"capacity": slot["capacity"], "is_open": slot["is_open"]}
+        if before != body.model_dump():
+            record_schedule_event(connection, store_id, session.user_id, slot_id, "slot_updated",
+                                  {"before": before, "after": body.model_dump()})
         return {"id": slot_id, **body.model_dump()}
+
+
+@router.get(MANAGE + "/schedule-history/{subject_id}")
+def schedule_history(store_id: UUID, subject_id: UUID, session: Session = Depends(current_session)) -> list[dict]:
+    with get_engine().begin() as connection:
+        require_store_role(connection, store_id, session.user_id)
+        rows = connection.execute(text("""
+            SELECT e.action, e.reason, e.details, e.created_at, u.display_name AS actor
+            FROM schedule_events e JOIN users u ON u.id = e.actor_id
+            WHERE e.store_id = :store AND e.subject_id = :subject ORDER BY e.id DESC
+        """), {"store": store_id, "subject": subject_id}).mappings().all()
+        return [dict(row) for row in rows]

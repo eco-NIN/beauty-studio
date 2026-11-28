@@ -52,6 +52,7 @@ class AuthTests(unittest.TestCase):
     def cleanup_database(self) -> None:
         with get_engine().begin() as connection:
             if self.store:
+                connection.execute(text("DELETE FROM schedule_events WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM bookings WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_slots WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM services WHERE store_id = :id"), {"id": self.store})
@@ -317,6 +318,67 @@ class AuthTests(unittest.TestCase):
                                          json={"request_id": str(uuid4()), "slot_id": slots[1]}).status_code, 409)
         self.assertEqual(self.client.post(detail + "/cancel", headers=customer_headers).status_code, 409)
         self.assertEqual(self.client.get(detail, headers=customer_headers).json()["slot_id"], slots[0])
+
+    def test_open_in_progress_slot_releases_capacity_and_preserves_history(self) -> None:
+        owner, first, second = (self.login(role) for role in ("owner", "first", "second"))
+        self.create_store(owner["profile"]["id"])
+        headers = self.headers(owner)
+        manage, public = f"/api/manage/stores/{self.store}", f"/api/stores/{self.namespace}"
+        service = self.client.post(f"{manage}/services", headers=headers, json={
+            "name": "护理", "duration_minutes": 60, "price_cents": 29800,
+        }).json()["id"]
+        today = date.fromisoformat(self.client.get(public).json()["today"])
+        days = [(today + timedelta(days=n)).isoformat() for n in (1, 2)]
+        slot, target = self.client.post(f"{manage}/slots", headers=headers, json={
+            "dates": days, "starts_at": "10:00", "ends_at": "12:00", "capacity": 1,
+        }).json()["ids"]
+
+        def book(customer):
+            return self.client.post(f"{public}/bookings", headers=self.headers(customer), json={
+                "request_id": str(uuid4()), "slot_id": slot, "service_id": service,
+            })
+
+        first_booking = book(first).json()["id"]
+        with get_engine().begin() as connection:
+            connection.execute(text("""
+                UPDATE store_slots SET starts_at = now() - interval '1 minute',
+                    ends_at = now() + interval '80 minutes' WHERE id = :slot
+            """), {"slot": slot})
+        availability = f"{public}/slots?first={today - timedelta(days=1)}&last={today}&service_id={service}"
+        self.assertEqual(self.client.get(availability).json()[0]["status"], "full")
+        self.assertEqual(book(second).status_code, 409)
+        self.assertEqual(self.client.post(f"{manage}/bookings/{first_booking}/complete",
+                                          headers=headers).status_code, 200)
+        self.assertEqual(self.client.get(availability).json()[0]["remaining"], 1)
+        result = book(second)
+        self.assertEqual(result.status_code, 201, result.text)
+        self.assertIsNotNone(result.json()["arrive_by"])
+        booking = result.json()["id"]
+        result = self.client.put(f"{manage}/slots/{slot}", headers=headers,
+                                 json={"capacity": 1, "is_open": False})
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(self.client.get(availability).json()[0]["status"], "closed")
+        changed = self.client.post(f"{manage}/bookings/{booking}/change", headers=headers,
+                                   json={"slot_id": target, "reason": "顾客同意改期"})
+        self.assertEqual(changed.status_code, 200, changed.text)
+        self.assertEqual(changed.json()["id"], booking)
+        self.assertEqual(changed.json()["slot_id"], target)
+        self.assertIsNone(changed.json()["arrive_by"])
+        events = self.client.get(f"{manage}/schedule-history/{booking}", headers=headers).json()
+        self.assertEqual(events[0]["details"]["before"]["id"], slot)
+        self.assertEqual(events[0]["reason"], "顾客同意改期")
+        self.assertEqual(self.client.get(f"{manage}/schedule-history/{slot}", headers=headers).json()[0]["action"],
+                         "slot_updated")
+        self.assertEqual(self.client.get(f"{public}/bookings/{first_booking}",
+                                        headers=self.headers(first)).json()["status"], "completed")
+
+        cancel_url = f"{manage}/bookings/{booking}/change"
+        self.assertEqual(self.client.post(cancel_url, headers=headers, json={"reason": " "}).status_code, 422)
+        self.assertEqual(self.client.post(cancel_url, headers=self.headers(second),
+                                          json={"reason": "无权限"}).status_code, 403)
+        cancelled = self.client.post(cancel_url, headers=headers, json={"reason": "门店临时停业"})
+        self.assertEqual(cancelled.status_code, 200, cancelled.text)
+        self.assertEqual(cancelled.json()["status"], "cancelled")
 
     @unittest.skipUnless(os.environ.get("MINI_PROGRAM_SMOKE_BUILD"), "Provide the compiled API-mode mini program.")
     def test_compiled_mini_program_and_manager_share_booking_records(self) -> None:

@@ -7,11 +7,11 @@ type ServiceRow = {
   steps?: string[]; step_images?: string[]; featured_enabled?: boolean
   featured_title?: string; featured_description?: string; featured_image?: string
 }
-type SlotRow = { id: string; starts_at: string; ends_at: string; remaining: number; status: 'available' | 'full' | 'closed' }
+type SlotRow = { id: string; starts_at: string; ends_at: string; remaining: number; status: 'available' | 'full' | 'closed'; in_progress?: boolean; closed_reason?: string | null }
 type BookingRow = {
   id: string; service_id: string; service_name: string; price_cents: number; duration_minutes: number;
   slot_id: string; starts_at: string; ends_at: string; status: 'scheduled' | 'completed' | 'cancelled';
-  store_name: string; note: string;
+  store_name: string; note: string; arrive_by?: string | null;
 }
 const statuses: Record<BookingRow['status'], BookingStatus> = {
   scheduled: '待服务', completed: '已完成', cancelled: '已取消',
@@ -36,12 +36,13 @@ export async function liveServices(): Promise<Service[]> {
   }))
 }
 
-export async function liveSlots(day: string): Promise<Slot[]> {
+export async function liveSlots(day: string, projectId: string): Promise<Slot[]> {
   if (!day) return []
-  const rows = await api<SlotRow[]>(storePath + '/slots?first=' + encodeURIComponent(day) + '&last=' + encodeURIComponent(day))
+  const service = projectId ? '&service_id=' + encodeURIComponent(projectId) : ''
+  const rows = await api<SlotRow[]>(storePath + '/slots?first=' + encodeURIComponent(day) + '&last=' + encodeURIComponent(day) + service)
   return rows.map(row => ({
     id: row.id, label: windowLabel(row.starts_at, row.ends_at), remaining: row.remaining,
-    status: row.status, therapistIds: [],
+    status: row.status, inProgress: row.in_progress, closedReason: row.closed_reason ?? undefined, therapistIds: [],
   }))
 }
 
@@ -72,7 +73,7 @@ export const bookingPath = storePath + '/bookings'
 export function bookingFromApi(row: BookingRow, ownerId: string): Booking {
   return {
     id: row.id, ownerId, storeName: row.store_name, note: row.note, status: statuses[row.status],
-    date: row.starts_at.slice(0, 10), startsAt: row.starts_at,
+    date: row.starts_at.slice(0, 10), startsAt: row.starts_at, changesUntil: row.arrive_by || row.starts_at, arriveBy: row.arrive_by?.slice(11, 16),
     service: { id: row.service_id, name: row.service_name, summary: '', priceCents: row.price_cents,
       durationMinutes: row.duration_minutes, cover: fallbackCover, steps: [] },
     slot: { id: row.slot_id, label: windowLabel(row.starts_at, row.ends_at), remaining: 0, therapistIds: [] },

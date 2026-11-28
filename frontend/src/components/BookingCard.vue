@@ -8,8 +8,10 @@ const props = withDefaults(defineProps<{ booking: Booking; highlighted?: boolean
   showActions: true,
 })
 const emit = defineEmits<{ (event: 'edit'): void; (event: 'map'): void; (event: 'cancel'): void }>()
-const canUpdate = computed(() => props.booking.status === '待服务'
-  && (!props.booking.startsAt || Date.parse(props.booking.startsAt) > Date.now()))
+const canUpdate = computed(() => {
+  const deadline = props.booking.changesUntil || props.booking.startsAt
+  return props.booking.status === '待服务' && (!deadline || Date.parse(deadline) > Date.now())
+})
 const canNavigate = computed(() => props.booking.status === '待服务'
   && (!props.booking.startsAt || !!brand.location))
 </script>
@@ -22,6 +24,7 @@ const canNavigate = computed(() => props.booking.status === '待服务'
     </view>
     <view class="ui-row">
       <text class="booking-card__time">{{ formatBookingDate(booking.date) }} · {{ booking.slot.label }}</text>
+      <text v-if="booking.arriveBy && booking.status === '待服务'" class="ui-caption">请于 {{ booking.arriveBy }} 前到店</text>
     </view>
     <view class="booking-card__body">
       <image :src="booking.service.cover" class="booking-card__image" mode="aspectFill" lazy-load />

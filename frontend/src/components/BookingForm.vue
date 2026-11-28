@@ -60,9 +60,9 @@ function usable(slot: Slot) {
 
 function slotCaption(slot: Slot) {
   if (backendEnabled && slot.id === originalSlotId.value) return '当前预约'
-  if (slot.status === 'closed') return '不可约'
+  if (slot.status === 'closed') return slot.closedReason || '不可约'
   if (!slot.remaining) return '已满'
-  return usable(slot) ? '余 ' + slot.remaining + ' 位' : '不可约'
+  return usable(slot) ? (slot.inProgress ? '进行中 · ' : '') + '余 ' + slot.remaining + ' 位' : '不可约'
 }
 
 async function refreshSlots() {
@@ -83,7 +83,8 @@ async function refresh() {
     storeToday.value = today
     if (!date.value) date.value = today
     if (bookingId && booking?.status !== '待服务') throw new Error('此预约已无法改约。')
-    if (booking?.startsAt && Date.parse(booking.startsAt) <= Date.now()) throw new Error('时段已开始，请联系门店。')
+    const changeDeadline = booking?.changesUntil || booking?.startsAt
+    if (changeDeadline && Date.parse(changeDeadline) <= Date.now()) throw new Error('时段已开始，请联系门店。')
     if (booking && (!backendEnabled || !editingLoaded)) {
       date.value = booking.date
       week.value = backendEnabled ? liveWeekOffset(today, booking.date)
@@ -242,6 +243,7 @@ watch(() => props.activation, () => {
               </button>
             </view>
           </LoadState>
+          <text v-if="selectedSlot?.inProgress" class="ui-caption">预约成功后请在 15 分钟内到店。</text>
         </view>
         <view class="booking-panel">
           <view class="ui-row section-head"><text class="ui-section-title">{{ backendEnabled && bookingId ? '原预约项目' : '选择项目' }}</text><text v-if="project && (!backendEnabled || !bookingId)" class="ui-caption">可更换</text></view>

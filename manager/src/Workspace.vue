@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { api, dayInStore, message, timeRange, type Booking, type Customer, type Membership,
   type Service, type ServiceInput, type Slot, type StoreAccount, type AccountRole } from './api'
 
@@ -49,6 +49,7 @@ const visibleCustomers = computed(() => {
 const bookingGroups = computed(() => {
   const groups = new Map<string, { id: string; title: string; records: Booking[] }>()
   for (const item of bookings.value) {
+    if (slotFilter.value && item.slot_id !== slotFilter.value) continue
     const key = grouping.value === 'time' ? item.slot_id : item.customer_id
     if (!groups.has(key)) groups.set(key, { id: key, records: [],
       title: grouping.value === 'time' ? timeRange(item.starts_at, item.ends_at) : item.customer_name })
@@ -64,6 +65,17 @@ const bookingSummary = computed(() => [
 ])
 const slots = ref<Slot[]>([])
 const capacityDrafts = ref<Record<string, number>>({})
+const editingSlot = ref('')
+const savedSlots = ref<string[]>([])
+const slotFilter = ref('')
+const change = ref<{ id: string; kind: 'move' | 'cancel'; date: string; slotId: string; reason: string } | null>(null)
+const changeSlots = ref<Slot[]>([])
+const historyId = ref('')
+const historyText = ref('')
+const eventLabels: Record<string, string> = {
+  slot_created: '开放时段', slot_updated: '更新时段',
+  booking_moved: '改期', booking_cancelled: '取消预约', booking_completed: '完成服务',
+}
 let loadVersion = 0
 
 const editing = ref<string | null>(null)
@@ -197,7 +209,8 @@ async function save(action: () => Promise<unknown>, confirmation: string) {
     await action()
     await load()
     success.value = confirmation
-  } catch (cause) { error.value = message(cause) }
+    return true
+  } catch (cause) { error.value = message(cause); return false }
   finally { saving.value = false }
 }
 
@@ -214,18 +227,91 @@ function saveService() {
   }, '项目已保存。')
 }
 
-function createSlots() {
+async function createSlots() {
   const first = new Date(date.value + 'T00:00:00Z')
   const dates = Array.from({ length: batch.value.days }, (_, offset) =>
     new Date(first.getTime() + offset * 86_400_000).toISOString().slice(0, 10))
   const { starts_at, ends_at, capacity } = batch.value
-  void save(() => api(base.value + '/slots', 'POST', { dates, starts_at, ends_at, capacity }), '时段已开放。')
+  if (await save(async () => {
+    const result = await api<{ ids: string[] }>(base.value + '/slots', 'POST', { dates, starts_at, ends_at, capacity })
+    savedSlots.value = result.ids
+  }, '时段已开放。')) {
+    await nextTick()
+    document.querySelector('.slot-record--saved')?.scrollIntoView({ block: 'nearest' })
+  }
+}
+
+function editSlot(item: Slot) {
+  editingSlot.value = item.id
+  capacityDrafts.value[item.id] = item.capacity
+  savedSlots.value = []
 }
 
 function updateSlot(item: Slot, capacity: number, is_open: boolean) {
   if (!is_open && item.is_open && item.booked &&
-    !window.confirm('此时段有已提交预约。关闭后会停止接收新预约，确认关闭？')) return
-  void save(() => api(base.value + '/slots/' + item.id, 'PUT', { capacity, is_open }), '时段已更新。')
+    !window.confirm(`将停止接收新预约，现有 ${item.booked} 位顾客的预约保留。确认关闭？`)) return
+  void save(async () => {
+    await api(base.value + '/slots/' + item.id, 'PUT', { capacity, is_open })
+    editingSlot.value = ''
+    savedSlots.value = [item.id]
+  }, '时段已更新。')
+}
+
+function startChange(id: string, kind: 'move' | 'cancel') {
+  change.value = { id, kind, date: '', slotId: '', reason: '' }
+  changeSlots.value = []
+}
+async function loadChangeSlots() {
+  const draft = change.value
+  if (!draft) return
+  const day = draft.date
+  draft.slotId = ''
+  changeSlots.value = []
+  if (!day) return
+  try {
+    const result = await api<Slot[]>(base.value + '/slots?first=' + day + '&last=' + day)
+    const current = bookings.value.find(item => item.id === draft.id)
+    if (change.value === draft && draft.date === day) {
+      changeSlots.value = result.filter(slot => slot.is_open && !slot.ended && slot.id !== current?.slot_id)
+    }
+  } catch (cause) { error.value = message(cause) }
+}
+function saveChange() {
+  const draft = change.value
+  if (!draft || !draft.reason.trim() || (draft.kind === 'move' && !draft.slotId)) return
+  void save(async () => {
+    await api(base.value + '/bookings/' + draft.id + '/change', 'POST', {
+      reason: draft.reason, slot_id: draft.kind === 'move' ? draft.slotId : null,
+    })
+    change.value = null
+  }, draft.kind === 'move' ? '预约已改期。' : '预约已取消。')
+}
+async function showHistory(id: string) {
+  historyId.value = historyId.value === id ? '' : id
+  if (!historyId.value) return
+  historyText.value = '正在读取历史…'
+  try {
+    const events = await api<{ action: string; actor: string; created_at: string; reason: string; details: Record<string, unknown> }[]>(
+      base.value + '/schedule-history/' + id,
+    )
+    if (historyId.value !== id) return
+    historyText.value = events.map(event => {
+      const date = new Date(event.created_at).toLocaleString('zh-CN')
+      const before = event.details.before
+      const after = event.details.after
+      function summary(value: unknown) {
+        if (!value || typeof value !== 'object') return ''
+        const state = value as { capacity?: number; is_open?: boolean; starts_at?: string; ends_at?: string }
+        if (state.starts_at && state.ends_at) return state.starts_at.slice(0, 10) + ' ' + timeRange(state.starts_at, state.ends_at)
+        if (state.capacity !== undefined) return (state.is_open === false ? '已关闭' : '开放中') + ' / 上限 ' + state.capacity
+        return ''
+      }
+      const updates = [summary(before), summary(after)].filter(Boolean).join(' → ')
+      return [date, event.actor, eventLabels[event.action], updates, event.reason].filter(Boolean).join(' · ')
+    }).join('\n') || '暂无变更记录。'
+  } catch (cause) {
+    if (historyId.value === id) historyText.value = message(cause)
+  }
 }
 
 function complete(item: Booking) {
@@ -246,6 +332,7 @@ function saveAccountRole(item: StoreAccount) {
 }
 
 watch([active, date], load)
+watch(date, () => { editingSlot.value = ''; savedSlots.value = []; slotFilter.value = ''; change.value = null; historyId.value = '' })
 void boot()
 </script>
 
@@ -254,7 +341,7 @@ void boot()
     <nav class="tabs" aria-label="管理功能">
       <button v-for="tab in availableTabs" :key="tab.id" type="button"
         :aria-current="active === tab.id || (tab.id === 'bookings' && schedulePage) ? 'page' : undefined" :disabled="saving || uploading"
-        @click="active = tab.id; error = ''; success = ''; editing = null; viewingCustomer = ''">{{ tab.label }}</button>
+        @click="active = tab.id; error = ''; success = ''; editing = null; viewingCustomer = ''; slotFilter = ''; change = null">{{ tab.label }}</button>
     </nav>
     <main class="workspace-content">
       <header class="workspace-heading">
@@ -264,7 +351,7 @@ void boot()
       <div v-if="storeName && schedulePage" class="schedule-tools">
         <label>到店日期<input v-model="date" type="date" required :disabled="saving" /></label>
         <div class="segments" role="group" aria-label="预约和时段">
-          <button :aria-pressed="active === 'bookings'" :disabled="saving" @click="active = 'bookings'; success = ''">查看预约</button>
+          <button :aria-pressed="active === 'bookings'" :disabled="saving" @click="active = 'bookings'; slotFilter = ''; success = ''">查看预约</button>
           <button :aria-pressed="active === 'slots'" :disabled="saving" @click="active = 'slots'; success = ''">时段管理</button>
         </div>
       </div>
@@ -288,7 +375,8 @@ void boot()
               <button :aria-pressed="grouping === 'customer'" @click="grouping = 'customer'">按顾客</button>
             </div>
           </div>
-          <p v-if="!bookings.length && !error" class="empty">当天还没有预约。</p>
+          <p v-if="slotFilter" class="toolbar">正在查看选中时段 <button class="muted-button" @click="slotFilter = ''">查看全部</button></p>
+          <p v-if="!bookingGroups.length && !error" class="empty">{{ slotFilter ? '该时段没有预约。' : '当天还没有预约。' }}</p>
           <section v-for="group in bookingGroups" :key="group.id" class="record-group">
             <h2>{{ group.title }}</h2>
             <article v-for="item in group.records" :key="item.id" class="record">
@@ -296,12 +384,35 @@ void boot()
                 <p v-if="grouping === 'customer'" class="record-time">{{ timeRange(item.starts_at, item.ends_at) }}</p>
                 <h3>{{ item.service_name }}</h3>
                 <p>{{ item.customer_name }} · 编号 {{ item.id.slice(0, 8) }}</p>
+                <p v-if="item.arrive_by && item.status === 'scheduled'">最晚 {{ item.arrive_by.slice(11, 16) }} 到店</p>
                 <p v-if="item.note" class="note">{{ item.note }}</p>
               </div>
               <div class="record-actions">
                 <span class="status" :class="'status--' + item.status">{{ statusText[item.status] }}</span>
-                <button v-if="item.status === 'scheduled'" :disabled="saving" @click="complete(item)">标记完成</button>
+                <template v-if="item.status === 'scheduled'">
+                  <button :disabled="saving" @click="complete(item)">标记完成</button>
+                  <button :disabled="saving" @click="startChange(item.id, 'move')">改期</button>
+                  <button class="danger-button" :disabled="saving" @click="startChange(item.id, 'cancel')">取消预约</button>
+                </template>
+                <button @click="showHistory(item.id)">变更记录</button>
               </div>
+              <form v-if="change?.id === item.id" class="editor booking-change" @submit.prevent="saveChange">
+                <h3>{{ change.kind === 'move' ? '确认改期' : '确认取消预约' }}</h3>
+                <div v-if="change.kind === 'move'" class="fields">
+                  <label>新到店日期<input v-model="change.date" type="date" required @change="loadChangeSlots" /></label>
+                  <label>新到店时段<select v-model="change.slotId" required>
+                    <option value="">{{ changeSlots.length ? '请选择时段' : '暂无可选时段' }}</option>
+                    <option v-for="slot in changeSlots" :key="slot.id" :value="slot.id">{{ timeRange(slot.starts_at, slot.ends_at) }}</option>
+                  </select></label>
+                </div>
+                <p v-if="error" class="error">{{ error }}</p>
+                <label>变更原因<textarea v-model="change.reason" required maxlength="200" rows="2" /></label>
+                <div class="toolbar">
+                  <button class="primary" :disabled="saving">{{ change.kind === 'move' ? '确认改期' : '确认取消预约' }}</button>
+                  <button type="button" @click="change = null">返回</button>
+                </div>
+              </form>
+              <p v-if="historyId === item.id" class="record-history">{{ historyText }}</p>
             </article>
           </section>
         </section>
@@ -318,15 +429,26 @@ void boot()
             <button class="primary" :disabled="saving || !date">开放时段</button>
           </form>
           <p v-if="!slots.length && !error" class="empty">当天暂无时段。</p>
-          <article v-for="item in slots" :key="item.id" class="record">
+          <article v-for="item in slots" :key="item.id" class="record slot-record" :class="{ 'slot-record--saved': savedSlots.includes(item.id) }">
             <div><h2>{{ timeRange(item.starts_at, item.ends_at) }}</h2>
-              <p>{{ item.upcoming ? (item.is_open ? '开放中' : '已关闭') : '已开始' }} · 已预约 {{ item.booked }} / {{ item.capacity }} 位</p>
+              <p>{{ item.ended ? '已结束' : !item.is_open ? '已关闭' : item.upcoming ? '开放中' : '进行中' }} · 待服务 {{ item.booked }} / {{ item.capacity }} 位</p>
+              <p v-if="savedSlots.includes(item.id)" class="saved-label" role="status">已保存</p>
             </div>
-            <form v-if="owner && item.upcoming" class="toolbar slot-actions" @submit.prevent="updateSlot(item, capacityDrafts[item.id], item.is_open)">
+            <div class="record-actions">
+              <template v-if="owner && !item.ended && editingSlot !== item.id">
+                <button :disabled="saving" @click="editSlot(item)">编辑上限</button>
+                <button :disabled="saving" @click="updateSlot(item, item.capacity, !item.is_open)">{{ item.is_open ? '关闭' : '重新开放' }}</button>
+              </template>
+              <button :disabled="saving" @click="slotFilter = item.id; active = 'bookings'; success = ''">查看本时段预约</button>
+              <button @click="showHistory(item.id)">变更记录</button>
+            </div>
+            <form v-if="owner && !item.ended && editingSlot === item.id" class="toolbar slot-actions" @submit.prevent="updateSlot(item, capacityDrafts[item.id], item.is_open)">
               <label>接待上限<input v-model.number="capacityDrafts[item.id]" type="number" :min="Math.max(1, item.booked)" max="1000" required /></label>
-              <button :disabled="saving">保存上限</button>
-              <button type="button" :disabled="saving" @click="updateSlot(item, item.capacity, !item.is_open)">{{ item.is_open ? '关闭' : '重新开放' }}</button>
+              <button class="primary" :disabled="saving || capacityDrafts[item.id] === item.capacity">{{ saving ? '保存中…' : '保存上限' }}</button>
+              <button type="button" :disabled="saving" @click="editingSlot = ''">取消编辑</button>
+              <p v-if="error" class="error">{{ error }}</p>
             </form>
+            <p v-if="historyId === item.id" class="record-history">{{ historyText }}</p>
           </article>
         </section>
 
