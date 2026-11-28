@@ -1,0 +1,7 @@
+services:
+  proxy:
+    environment:
+      # ngrok terminates public HTTPS and forwards HTTP to this loopback listener.
+      TRIAL_DOMAIN: ":80"
+    ports: !override
+      - "127.0.0.1:8000:80"

@@ -33,6 +33,19 @@ docker compose -p beauty-studio-trial -f compose.trial.yaml --env-file .env.tria
 2. 店主访问 `https://trial.example.com/manager/`，生成登录码，在小程序的「我的 → 确认网页登录」输入。然后创建门店确认过的项目，开放未来时段。
 3. 由另一位体验成员在微信真机预约，记录小程序及网页上的同一预约编号。随后改约、取消，确认旧时段恢复余位，网页显示已取消。
 
+## 本机使用 ngrok 联调
+
+已有 ngrok HTTPS 地址时，试用容器可以继续在本机运行。在 `.env.trial` 配好 AppID、AppSecret 和数据库密码，再从仓库根目录启动：
+
+```sh
+docker compose -p beauty-studio-trial -f compose.trial.yaml -f compose.ngrok.yaml --env-file .env.trial up -d --build
+ngrok http 8000
+```
+
+ngrok 提供公网 HTTPS，Caddy 在本机回环地址的 8000 端口接收 HTTP 转发。使用 ngrok 界面显示的 HTTPS 地址替换构建命令中的示例域名。先访问该地址的 `/api/health`，确认返回 `{"status":"ok"}`。微信开发者工具的真机调试与正式体验包的域名校验分开验收。
+
+若已经用默认 Compose 启动试用环境，可以仅替换代理：将上面的 Compose 命令末尾改为 `up -d --no-deps proxy`。如果 ngrok 已经指向 `localhost:8000`，继续使用当前会话。
+
 ## 验收记录
 
 | 场景 | 检查项 |
