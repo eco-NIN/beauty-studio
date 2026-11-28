@@ -37,6 +37,7 @@ const pendingSubmission = ref(backendEnabled ? pendingLiveBooking() : null)
 const bookingId = props.options?.bookingId
 let requestId = newRequestId()
 let submittedSelection = ''
+let editingLoaded = false
 
 const { data, loading, error, load } = useLoad<{ services: readonly Service[]; therapists: readonly Therapist[] }>({
   services: [], therapists: [],
@@ -73,6 +74,7 @@ async function refreshSlots() {
 }
 
 async function refresh() {
+  if (submitting.value) return
   await load(async () => {
     const [services, therapists, booking, today] = await Promise.all([
       listServices(), listTherapists(), bookingId ? getBooking(bookingId) : Promise.resolve(null),
@@ -82,7 +84,7 @@ async function refresh() {
     if (!date.value) date.value = today
     if (bookingId && booking?.status !== '待服务') throw new Error('此预约已无法改约。')
     if (booking?.startsAt && Date.parse(booking.startsAt) <= Date.now()) throw new Error('时段已开始，请联系门店。')
-    if (booking) {
+    if (booking && (!backendEnabled || !editingLoaded)) {
       date.value = booking.date
       week.value = backendEnabled ? liveWeekOffset(today, booking.date)
         : Math.max(0, weeks.findIndex(days => days.some(day => day.id === booking.date)))
@@ -91,7 +93,13 @@ async function refresh() {
       slotId.value = booking.slot.id
       if (backendEnabled) originalSlotId.value = booking.slot.id
       note.value = booking.note
-      if (backendEnabled) return { services: [booking.service], therapists }
+      editingLoaded = true
+    }
+    if (backendEnabled && booking) return { services: [booking.service], therapists }
+    if (backendEnabled && date.value < today) {
+      date.value = today
+      week.value = 0
+      slotId.value = ''
     }
     if (backendEnabled && !services.some(item => item.id === projectId.value)) projectId.value = ''
     return { services, therapists }
@@ -181,8 +189,10 @@ async function submit(retry: BookingDraft | null = null) {
 function advisors() { uni.navigateTo({ url: '/pages/advisors/index' }) }
 
 void refresh()
+defineExpose({ refresh })
 watch(() => props.activation, () => {
   if (backendEnabled) pendingSubmission.value = pendingLiveBooking()
+  if (backendEnabled && !loading.value && !submitting.value) { void refresh(); return }
   if (!loading.value && data.value.services.length && !submitting.value) void refreshSlots()
 })
 </script>
@@ -219,7 +229,10 @@ watch(() => props.activation, () => {
           </view>
         </view>
         <view class="booking-panel">
-          <view class="ui-row section-head"><text class="ui-section-title">{{ backendEnabled ? '选择到店时段' : '选择时段' }}</text></view>
+          <view class="ui-row section-head">
+            <text class="ui-section-title">{{ backendEnabled ? '选择到店时段' : '选择时段' }}</text>
+            <button v-if="backendEnabled" class="ui-link" :disabled="submitting || slotsLoading" @tap="refreshSlots">刷新时段</button>
+          </view>
           <LoadState :loading="slotsLoading" :error="slotsError" :empty="!slots.length" empty-title="当天暂无可约时段" @retry="refreshSlots">
             <view class="slot-grid">
               <button v-for="slot in slots" :key="slot.id" class="ui-choice slot-choice" :disabled="submitting || !usable(slot)"

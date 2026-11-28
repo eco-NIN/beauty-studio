@@ -17,11 +17,13 @@ const bindings = {
   watch: (read, run) => hooks.watch.push({ read, run, value: read() }),
   onLoad: callback => { hooks.load = callback },
   onShow: callback => { hooks.show = callback },
+  onPullDownRefresh: () => {},
   e: (...parts) => Object.assign({}, ...parts),
   f: (values, callback) => values.map(callback),
   p: props => props,
   t: value => String(value),
   o: callback => callback,
+  sr: () => {},
 }
 
 function component(root, name, props = {}, onEvent = () => {}) {
@@ -39,7 +41,7 @@ function component(root, name, props = {}, onEvent = () => {}) {
   assert(definition, 'No compiled mini program component at ' + name)
   const lifecycle = { watch: [] }
   hooks = lifecycle
-  const render = definition.setup(props, { emit: onEvent })
+  const render = definition.setup(props, { emit: onEvent, expose() {} })
   hooks = undefined
   const read = () => render(props, {})
   const markup = readFileSync(resolve(root, name + '.wxml'), 'utf8')
@@ -63,8 +65,9 @@ function component(root, name, props = {}, onEvent = () => {}) {
     const [, idKey] = tag.match(/wx:key="(\w+)"/)
     const [, onTap] = tag.match(/bindtap="\{\{\w+\.(\w+)\}\}"/)
     const selected = tag.match(/aria-pressed="\{\{\w+\.(\w+)\}\}"/)?.[1]
+    const disabled = tag.match(/disabled="\{\{\w+\.(\w+)\}\}"/)?.[1]
     const item = read()[listKey].find(row => row[idKey] === id)
-    return item && { selected: item[selected], tap: item[onTap] }
+    return item && { selected: item[selected], disabled: item[disabled], tap: item[onTap] }
   }
 
   function button(label) {

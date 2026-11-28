@@ -1,13 +1,13 @@
 {
   "pages": [
     { "path": "pages/index/index" },
-    { "path": "pages/appointments/index" },
+    { "path": "pages/appointments/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/orders/index" },
     { "path": "pages/profile/index" },
     { "path": "pages/catalog/index" },
     { "path": "pages/service-detail/index" },
     { "path": "pages/advisors/index" },
-    { "path": "pages/schedule/index" },
+    { "path": "pages/schedule/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/confirm/index" },
     { "path": "pages/order-detail/index" },
     { "path": "pages/login/index" },
