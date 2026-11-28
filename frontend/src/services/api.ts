@@ -5,6 +5,7 @@ export const storePath = '/stores/' + encodeURIComponent(storeSlug)
 export const bookingStorageScope = baseUrl + ':' + storeSlug
 export const mediaUrl = (path: string) => path.startsWith('/api/media/') ? baseUrl + path : path
 const sessionKey = 'suyantang:api-session:v1:' + baseUrl
+const ngrokTrial = /^https:\/\/[a-z0-9-]+\.ngrok-free\.(?:dev|app)$/i.test(baseUrl)
 type Membership = { slug: string; store_id: string; role: 'owner' | 'staff' }
 type ApiProfile = { id: string; name: string; needs_name?: boolean; memberships: Membership[] }
 type StoredSession = { token: string; profile: ApiProfile }
@@ -34,17 +35,28 @@ export async function api<T>(path: string, method: 'GET' | 'POST' = 'GET', data?
   const token = authenticated ? session()?.token : undefined
   if (authenticated && !token) throw new ApiError(401, '请先登录。')
 
+  const header: Record<string, string> = { Accept: 'application/json' }
+  if (token) header.Authorization = 'Bearer ' + token
+  if (ngrokTrial) header['ngrok-skip-browser-warning'] = 'true'
+
   return new Promise<T>((resolve, reject) => {
     uni.request({
       url: baseUrl + '/api' + path, method, data, timeout: 8000,
-      header: token ? { Authorization: 'Bearer ' + token } : {},
+      header,
       success(response) {
         const status = response.statusCode
         if (token && session()?.token !== token) {
           reject(new ApiError(401, '登录身份已变更，请重试。'))
           return
         }
-        if (status >= 200 && status < 300) { resolve(response.data as T); return }
+        if (status >= 200 && status < 300) {
+          if (typeof response.data === 'string' && response.data.trimStart().startsWith('<')) {
+            reject(new ApiError(status, '服务器返回了网页，请检查试用转发地址。'))
+            return
+          }
+          resolve(response.data as T)
+          return
+        }
         if (status === 401 && token && session()?.token === token) uni.removeStorageSync(sessionKey)
         const body = response.data as { detail?: unknown } | null
         reject(new ApiError(status, typeof body?.detail === 'string' ? body.detail : '请求失败，请稍后重试。'))
