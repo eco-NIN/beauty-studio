@@ -53,14 +53,18 @@ onUnmounted(() => { generation++; clearTimeout(timer) })
 
 <template>
   <main class="login">
-    <div class="brand">素颜堂</div>
-    <h1>门店管理</h1>
-    <p>在微信小程序的「我的」页面打开「确认网页登录」，输入此网页生成的登录码。</p>
-    <button class="primary" :disabled="busy" @click="start">{{ code ? '重新生成登录码' : '生成登录码' }}</button>
-    <div v-if="code" class="login-code" role="status">
-      <code>{{ code.match(/.{1,4}/g)?.join(' ') }}</code>
-      <p>等待小程序确认 · 5 分钟内有效</p>
+    <div class="login-brand">
+      <span class="brand">素颜堂</span>
     </div>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <div class="login-content">
+      <h1>门店管理</h1>
+      <p>在微信小程序的「我的」页面打开「确认网页登录」，输入此网页生成的登录码。</p>
+      <button class="primary" :disabled="busy" @click="start">{{ code ? '重新生成登录码' : '生成登录码' }}</button>
+      <div v-if="code" class="login-code" role="status">
+        <code>{{ code.match(/.{1,4}/g)?.join(' ') }}</code>
+        <p>等待小程序确认 · 5 分钟内有效</p>
+      </div>
+      <p v-if="error" role="alert" class="notice error">{{ error }}</p>
+    </div>
   </main>
 </template>

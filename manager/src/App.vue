@@ -36,26 +36,27 @@ onMounted(refresh)
 </script>
 
 <template>
-  <p v-if="!checked" class="shell">正在检查登录…</p>
+  <p v-if="!checked" class="standalone">正在检查登录…</p>
   <template v-else-if="profile">
     <header class="site-header">
-      <span class="brand">素颜堂 <small>门店管理</small></span>
-      <div class="toolbar">
+      <div class="brand site-brand"><span>素颜堂</span><small>门店管理</small></div>
+      <div class="account-bar toolbar">
         <label v-if="profile.memberships.length > 1">门店
           <select v-model="storeId">
             <option v-for="item in profile.memberships" :key="item.store_id" :value="item.store_id">{{ item.slug }}</option>
           </select>
         </label>
-        <span>{{ profile.name }} · {{ membership?.role === 'owner' ? '店主' : membership ? '店员' : '权限已取消' }}</span>
-        <button @click="logout">退出</button>
+        <span class="account-name">{{ profile.name }}</span>
+        <span class="account-role">{{ membership?.role === 'owner' ? '店主' : membership ? '店员' : '权限已取消' }}</span>
+        <button class="muted-button" @click="logout">退出</button>
       </div>
     </header>
-    <p v-if="error" class="shell error" role="alert">{{ error }}</p>
+    <p v-if="error" class="standalone notice error" role="alert">{{ error }}</p>
     <Workspace v-if="membership" :key="membership.store_id" :membership="membership" />
-    <main v-else class="shell"><p>当前账号没有可管理的门店。请联系店主。</p></main>
+    <main v-else class="standalone"><p>当前账号没有可管理的门店。请联系店主。</p></main>
   </template>
   <template v-else>
-    <div v-if="error" class="shell" role="alert"><p class="error">{{ error }}</p><button @click="refresh">重试</button></div>
+    <div v-if="error" class="standalone" role="alert"><p class="error">{{ error }}</p><button @click="refresh">重试</button></div>
     <ManagerLogin @login="signedIn" />
   </template>
 </template>
