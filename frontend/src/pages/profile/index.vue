@@ -6,9 +6,10 @@ import RoleBadge from '../../components/RoleBadge.vue'
 import UiButton from '../../components/UiButton.vue'
 import { type Profile, demoEnabled, getProfile, signOut } from '../../services/booking'
 import { type OrderStatus, filterOrderRecords, listOrderRecords, openOrders, orderStatuses } from '../../services/orders'
-import { approveManager, backendEnabled, refreshApiProfile } from '../../services/api'
+import { apiProfile, approveManager, backendEnabled, refreshApiProfile } from '../../services/api'
 
 const profile = ref<Profile | null>(null)
+const needsName = ref(false)
 const upcoming = ref<number | null>(null)
 const statusShortcuts = backendEnabled ? orderStatuses.filter(item => item === '待服务' || item === '已完成') : orderStatuses
 const artwork = '/static/v3/'
@@ -42,6 +43,7 @@ async function logout() {
     await signOut()
     refreshVersion += 1
     profile.value = null
+    needsName.value = false
     upcoming.value = null
     showApproval.value = false
     approvalCode.value = ''
@@ -74,7 +76,9 @@ async function authorizeBrowser() {
 
 onShow(async () => {
   const version = ++refreshVersion
-  profile.value = getProfile()
+  const cached = backendEnabled ? apiProfile() : null
+  profile.value = backendEnabled ? cached : getProfile()
+  needsName.value = !!cached?.needsName
   upcoming.value = null
   if (!profile.value) return
   try {
@@ -82,7 +86,8 @@ onShow(async () => {
       const verified = await refreshApiProfile()
       if (version !== refreshVersion) return
       profile.value = verified
-      if (!verified) return
+      needsName.value = !!verified?.needsName
+      if (!verified || verified.needsName) return
     }
     const records = await listOrderRecords()
     if (version === refreshVersion) upcoming.value = filterOrderRecords(records, '待服务').length
@@ -105,7 +110,11 @@ onShow(async () => {
       <button v-else class="ui-link profile-account__login" :disabled="!demoEnabled && !backendEnabled" @tap="openLogin">
         {{ demoEnabled || backendEnabled ? '登录账号 ›' : '登录暂未开放' }}
       </button>
-      <view v-if="backendEnabled && profile && profile.role !== 'customer'" class="profile-section ui-stack">
+      <view v-if="backendEnabled && profile" class="profile-section">
+        <text class="ui-caption">账号 ID：{{ profile.id }}</text>
+        <button v-if="needsName" class="ui-link" @tap="openLogin">完善真实姓名 ›</button>
+      </view>
+      <view v-if="backendEnabled && profile && !needsName && profile.role !== 'customer'" class="profile-section ui-stack">
         <button class="ui-link profile-account__login" :disabled="approving" @tap="showApproval = !showApproval">
           {{ showApproval ? '收起网页登录' : '确认网页登录 ›' }}
         </button>

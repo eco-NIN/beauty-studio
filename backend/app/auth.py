@@ -2,12 +2,13 @@ from dataclasses import dataclass
 from hashlib import sha256
 from os import environ
 from secrets import token_urlsafe
+from typing import Annotated
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
@@ -27,6 +28,17 @@ class Session:
 
 class WechatLogin(BaseModel):
     code: str = Field(min_length=1, max_length=256)
+
+
+class ProfileName(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, value: str) -> str:
+        if not value.isprintable() or not any(character.isalpha() for character in value):
+            raise ValueError("请输入真实姓名。")
+        return value
 
 
 def hash_token(token: str) -> str:
@@ -64,7 +76,7 @@ def current_session(
 
 def get_profile(connection: Connection, user_id: UUID) -> dict:
     user = connection.execute(text(
-        "SELECT id, display_name AS name FROM users WHERE id = :id"
+        "SELECT id, display_name AS name, real_name IS NULL AS needs_name FROM users WHERE id = :id"
     ), {"id": user_id}).mappings().one()
     memberships = connection.execute(text("""
         SELECT store_memberships.store_id, stores.slug, store_memberships.role
@@ -120,6 +132,15 @@ def wechat_login(body: WechatLogin) -> dict:
 @router.get("/me")
 def me(session: Session = Depends(current_session)) -> dict:
     with get_engine().connect() as connection:
+        return get_profile(connection, session.user_id)
+
+
+@router.post("/me/name")
+def update_name(body: ProfileName, session: Session = Depends(current_session)) -> dict:
+    with get_engine().begin() as connection:
+        connection.execute(text("""
+            UPDATE users SET real_name = :name, display_name = :name WHERE id = :id
+        """), {"name": body.name, "id": session.user_id})
         return get_profile(connection, session.user_id)
 
 

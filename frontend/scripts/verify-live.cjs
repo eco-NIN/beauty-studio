@@ -65,7 +65,7 @@ async function selectDay(form, today, date) {
   day.tap()
 }
 
-async function verifyBookingPages(project, today, firstDay, firstSlot, secondDay, secondSlot) {
+async function verifyBookingPages(project, today, firstDay, firstSlot, secondDay, secondSlot, manage, cookie) {
   const tabs = require(resolve(root, 'app.json')).tabBar.list
   assert.deepEqual(tabs.map(tab => tab.pagePath), ['pages/index/index', 'pages/appointments/index', 'pages/profile/index'])
   await booking.signOut()
@@ -95,10 +95,13 @@ async function verifyBookingPages(project, today, firstDay, firstSlot, secondDay
   assert.equal(navigation.at(-1), 'back')
   Object.assign(props, formProps(schedule))
   form.show()
-  await until(() => !form.button('确认预约')?.props.disabled, 'enabled confirmation after login')
+  const confirm = await until(() => {
+    const button = form.button('确认预约')
+    return button && !button.props.disabled ? button : null
+  }, 'enabled confirmation after login')
   assert.equal(form.row('slot-choice', firstSlot).selected, true)
   loseBookingResponse = true
-  await form.button('确认预约').press()
+  await confirm.press()
   assert.equal(form.button('确认预约').props.disabled, true)
   await form.button('重试上次提交').press()
   assert.equal(navigation.at(-1), 'redirect:/pages/confirm/index')
@@ -113,7 +116,14 @@ async function verifyBookingPages(project, today, firstDay, firstSlot, secondDay
   blankProject.tap()
   await selectDay(tabForm, today, secondDay)
   const nextSlot = await until(() => tabForm.row('slot-choice', secondSlot), 'second arrival window')
-  nextSlot.tap()
+  assert.equal(nextSlot.disabled, false)
+  await request(manage + '/slots/' + secondSlot, 'PUT', { capacity: 1, is_open: false }, cookie)
+  await tabForm.button('刷新时段').press()
+  assert.equal(tabForm.row('slot-choice', secondSlot).disabled, true)
+  await request(manage + '/slots/' + secondSlot, 'PUT', { capacity: 1, is_open: true }, cookie)
+  await tabForm.button('刷新时段').press()
+  assert.equal(tabForm.row('slot-choice', secondSlot).disabled, false)
+  tabForm.row('slot-choice', secondSlot).tap()
   await tabForm.button('确认预约').press()
   assert.equal(navigation.at(-1), '/pages/confirm/index')
   assert.equal(session.lastSubmittedBooking().slot.id, secondSlot)
@@ -136,6 +146,7 @@ async function verify() {
   assert.equal(auth.backendEnabled, true)
   assert.equal(booking.demoEnabled, false)
   const owner = await auth.signInWithWechat()
+  await auth.saveRealName('测试店主')
   assert.equal(owner.role, 'owner')
   const { data: challenge } = await request('/auth/manager/start', 'POST')
   await auth.approveManager(challenge.code)
@@ -163,6 +174,7 @@ async function verify() {
   assert.equal(booking.getProfile(), null)
   identity = 'customer'
   const customer = await auth.signInWithWechat()
+  await auth.saveRealName('测试顾客')
   assert.equal(customer.role, 'customer')
   assert.equal((await booking.getService(project.id)).name, service.name)
   const openSlots = await booking.listSlots(first, project.id)
@@ -206,7 +218,7 @@ async function verify() {
   assert.equal((await booking.getBooking(moved.id)).status, '已取消')
   assert.equal((await request(store + '/bookings' + range, 'GET', undefined, cookie)).data[0].status, 'cancelled')
   assert.equal((await booking.listSlots(second, project.id))[0].remaining, 1)
-  await verifyBookingPages(project, today, first, slots.ids[0], second, slots.ids[1])
+  await verifyBookingPages(project, today, first, slots.ids[0], second, slots.ids[1], store, cookie)
   const board = await request(store + '/bookings' + range, 'GET', undefined, cookie)
   assert.equal(board.data.filter(row => row.status === 'scheduled').length, 2)
   console.log('Mini program build ↔ FastAPI ↔ PostgreSQL: manager login, publish, book, replay, reschedule, cancel.')

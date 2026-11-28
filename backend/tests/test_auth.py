@@ -55,6 +55,7 @@ class AuthTests(unittest.TestCase):
                 connection.execute(text("DELETE FROM bookings WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_slots WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM services WHERE store_id = :id"), {"id": self.store})
+                connection.execute(text("DELETE FROM store_images WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM store_memberships WHERE store_id = :id"), {"id": self.store})
                 connection.execute(text("DELETE FROM stores WHERE id = :id"), {"id": self.store})
             users = connection.execute(text(
@@ -83,6 +84,18 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/logout", headers=self.headers(first)).status_code, 204)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(first)).status_code, 401)
         self.assertEqual(self.client.get("/api/auth/me", headers=self.headers(second)).status_code, 200)
+
+    def test_name_is_self_reported_and_does_not_change_role(self) -> None:
+        customer = self.login("customer")
+        self.assertTrue(customer["profile"]["needs_name"])
+        headers = self.headers(customer)
+        invalid = self.client.post("/api/auth/me/name", json={"name": "123"}, headers=headers)
+        self.assertEqual(invalid.status_code, 422)
+        result = self.client.post("/api/auth/me/name", json={"name": "  张明  "}, headers=headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["name"], "张明")
+        self.assertFalse(result.json()["needs_name"])
+        self.assertEqual(result.json()["memberships"], [])
 
     def test_manager_login_requires_approval_and_originating_browser_key(self) -> None:
         owner, customer = self.login("owner"), self.login("customer")
@@ -143,11 +156,19 @@ class AuthTests(unittest.TestCase):
         headers = self.headers(owner)
         manage = f"/api/manage/stores/{self.store}"
         public = f"/api/stores/{self.namespace}"
-        service = {"name": "护理", "duration_minutes": 60, "price_cents": 29800}
+        service = {"name": "护理", "duration_minutes": 60, "price_cents": 29800,
+                   "steps": ["清洁", "保湿"], "featured_title": "冬日护理"}
         result = self.client.post(f"{manage}/services", json=service, headers=headers)
         self.assertEqual(result.status_code, 201, result.text)
         service_id = result.json()["id"]
         self.assertEqual(self.client.get(f"{public}/services").json()[0]["price_cents"], 29800)
+        self.assertEqual(self.client.get(f"{public}/services").json()[0]["steps"], ["清洁", "保湿"])
+        replacement = self.client.post(f"{manage}/services", json={**service, "name": "新护理"}, headers=headers)
+        self.assertEqual(replacement.status_code, 201, replacement.text)
+        featured = [row for row in self.client.get(f"{public}/services").json() if row["featured_title"]]
+        self.assertEqual([row["id"] for row in featured], [replacement.json()["id"]])
+        self.client.put(f"{manage}/services/{replacement.json()['id']}",
+                        json={**service, "active": False}, headers=headers)
         result = self.client.put(f"{manage}/services/{service_id}",
                                  json={**service, "active": False}, headers=headers)
         self.assertEqual(result.status_code, 200, result.text)

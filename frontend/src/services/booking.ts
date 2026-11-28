@@ -91,7 +91,10 @@ async function request() {
 }
 
 export function getProfile(): Profile | null {
-  if (backendEnabled) return apiProfile()
+  if (backendEnabled) {
+    const profile = apiProfile()
+    return profile?.needsName ? null : profile
+  }
   if (!demoEnabled) return null
   const role: unknown = uni.getStorageSync(prefix + ':role')
   return role === 'customer' || role === 'staff' || role === 'owner' ? profiles[role] : null
